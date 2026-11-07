@@ -43,16 +43,27 @@ MODULE_DIR=$(dirname "$MODULE_PATH")
 # c#:      using X.Y;
 # ruby:    require 'x/y'  |  require_relative 'y'
 # php:     use X\Y;  |  require 'x/y'
+EXCLUDES="--exclude-dir=node_modules --exclude-dir=.git --exclude-dir=dist \
+--exclude-dir=build --exclude-dir=vendor --exclude-dir=.venv \
+--exclude-dir=__pycache__ --exclude-dir=target --exclude-dir=.next"
+
 while IFS='|' read -r label includes pattern; do
   echo "--- $label ---"
-  grep -r -l -E "$pattern" $includes "$TARGET_DIR" 2>/dev/null \
-    | grep -v "*/node_modules/*" \
-    | grep -v "*/.git/*" \
-    | head -20 || echo "(none)"
+  # shellcheck disable=SC2086
+  found=$(grep -r -l -E $EXCLUDES $includes -e "$pattern" "$TARGET_DIR" 2>/dev/null || true)
+  if [ -z "$found" ]; then
+    echo "(none)"
+  else
+    count=$(printf '%s\n' "$found" | wc -l | tr -d ' ')
+    printf '%s\n' "$found" | head -20
+    if [ "$count" -gt 20 ]; then
+      echo "... and $((count - 20)) more"
+    fi
+  fi
   echo ""
 done <<EOF
 Python (.py)|--include=*.py|from .*${MODULE_NAME}|import.*${MODULE_NAME}
-JS/TS (.js, .jsx, .ts, .tsx)|--include=*.js --include=*.jsx --include=*.ts --include=*.tsx|from ['\"].*${MODULE_NAME}['\"]|require\(['\"].*${MODULE_NAME}['\"]
+JS/TS (.js, .jsx, .ts, .tsx, .mjs, .cjs)|--include=*.js --include=*.jsx --include=*.ts --include=*.tsx --include=*.mjs --include=*.cjs --include=*.mts --include=*.cts|from ['\"].*${MODULE_NAME}['\"]|require\(['\"].*${MODULE_NAME}['\"]
 Go (.go)|--include=*.go|\"${MODULE_PATH}|\"${MODULE_DIR}.*${MODULE_NAME}
 Rust (.rs)|--include=*.rs|use.*${MODULE_NAME}
 Java (.java)|--include=*.java|import.*${MODULE_NAME}
