@@ -20,6 +20,8 @@ metadata:
 
 Use this skill as a **Code Design Auditor** — enforcing function-level design principles that make code predictable, readable, and maintainable. This skill pairs with `folder-architecture` (file/directory structure) and `audit-codebase` (structural health) to cover the **code quality** dimension those skills don't address.
 
+> **Guidelines, not gates.** The numbers in this skill (nesting depth, parameter count, function length) are review heuristics. When the project configures its own limits — ESLint `complexity`/`max-depth`/`max-params`/`max-lines-per-function`, Ruff/Pylint `C901`/`PLR0913`, golangci-lint `gocyclo`/`nestif`, Clippy `too_many_arguments`, Sonar rules — those win, and the linter is the enforcement mechanism, not this skill. Apply the principles to the code you are writing or were asked to review; do not refactor untouched functions as a drive-by.
+
 ## Core Principles
 
 ### 1. Pure Functions — Predictable by Contract
@@ -243,7 +245,7 @@ Before writing every function (or during code review), run through this checklis
 
 ### Step 3: Check Control Flow
 
-- [ ] Maximum indentation depth in the function (target: ≤2 levels)
+- [ ] Indentation depth in the function (guideline: ≤2–3 levels, or the project's `max-depth`)
 - [ ] Are there guard clauses for all precondition failures?
 - [ ] Is the happy path immediately visible (not buried in else)?
 - [ ] Can you trace execution from top to bottom without jumping?
@@ -346,9 +348,10 @@ While the principles are language-agnostic, here are common traps per language:
 After applying code design changes:
 
 - [ ] Every function has a clear single purpose
-- [ ] Maximum nesting depth is ≤2 levels
+- [ ] Nesting is shallow (guideline ≤2–3 levels; project linter limits take precedence)
 - [ ] Side effects are at the edges (not mixed with logic)
 - [ ] Pure functions are testable without mocks
 - [ ] The happy path reads top-to-bottom without mental stack-jumping
 - [ ] No magic numbers or unexplained values
-- [ ] Parameters are stable (3 or fewer, or bundled in a config object)
+- [ ] Parameter lists are short (guideline ≤3–4, or bundled in a config object when they travel together)
+- [ ] The project's own linter/formatter passes on the changed code

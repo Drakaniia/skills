@@ -77,7 +77,9 @@ The agent performs the audit by directly inspecting the codebase using:
 
 ## Audit Metrics & Default Thresholds
 
-All thresholds are hardcoded defaults. The AI may adjust thresholds based on project size or user preference at invocation time. See [metric deep dives](references/REFERENCE.md) for detailed examples.
+All thresholds are defaults. The AI may adjust thresholds based on project size or user preference at invocation time. See [metric deep dives](references/REFERENCE.md) for detailed examples.
+
+> **Before flagging anything**, read the project's own rules: linter config (`max-lines`, `max-depth`, complexity rules), `AGENTS.md`/`CLAUDE.md`/`CONTRIBUTING.md`, and the framework's mandated layout. Use the project's limits where they exist. Measure nesting from the **source root** (`src/`, `lib/`, `app/`, `src/main/java/<package-root>/`) and do not flag framework-dictated paths (Java package dirs, Next.js/Nuxt/SvelteKit route trees, Rails/Django layouts) or tool-expected root files (`main.go`, `manage.py`, `tsconfig.json`, …). Do not recommend adding JS/TS barrel files unless the project already uses them.
 
 | #   | Metric                       | Threshold                                                                                       | Severity      |
 | --- | ---------------------------- | ----------------------------------------------------------------------------------------------- | ------------- |

@@ -28,6 +28,9 @@ Use this skill to act as a **Structural Refactoring Engineer** — systematicall
 - **Language-agnostic**: Every operation applies to any language. Language-specific mechanics are in the shared reference files.
 - **Report-driven**: When an audit report exists, follow it strictly. The report is the implementation contract.
 - **Test before, verify after**: Write or identify tests that capture the current behavior before moving code, then verify after each phase.
+- **Semantic tools over text replacement**: Move files and rewrite imports with tools that understand the language (see [Import Refactoring Protocol](#import-refactoring-protocol)). Regex/sed rewrites are a last resort and must be reviewed diff-by-diff.
+- **Barrels only where they already exist**: Do not introduce new JS/TS `index.ts` barrel files unless the project already uses them for that kind of directory. Python `__init__.py` and Rust `mod.rs` are kept correct because the module system requires it.
+- **Small, reviewable batches**: In large codebases, land each phase (or each feature move) as its own PR so reviewers can follow it and other branches can rebase.
 
 ## Workflow
 
@@ -164,7 +167,7 @@ Read the file and identify modular sections. Look for:
 | Condition             | Recommendation                             |
 | --------------------- | ------------------------------------------ |
 | 1-2 extracted modules | Same directory, flat files                 |
-| 3+ extracted modules  | Subdirectory with barrel file              |
+| 3+ extracted modules  | Subdirectory (barrel only if the project uses them) |
 | Clear domain boundary | Subdirectory even with 2 files             |
 | Cross-cutting utility | Extract to `utils/` or `shared/` directory |
 
@@ -176,10 +179,10 @@ Load the appropriate language reference:
 
 See also the shared reference in `audit-codebase` or `folder-architecture` skills for the same canonical content.
 
-**Step 4: Create new files and barrel**
+**Step 4: Create new files (and barrel, if the project uses them)**
 
 1. Create the extracted module files with appropriate exports
-2. Create or update barrel files to re-export public symbols
+2. Preserve the public API: if the original module was imported by many consumers, keep it as a thin re-export facade for now, or update consumers to import from the new modules directly. Only create a new barrel file if the project already uses barrels (see [Barrel File Management](#barrel-file-management))
 3. Update the original file to import from the new modules (trim to orchestration)
 
 **Step 5: Update all consumers**
@@ -289,9 +292,9 @@ Move files in small batches (3-5 files at a time), updating imports after each b
 5. Verify build passes
 6. Repeat
 
-**Step 4: Create barrel files for new subdirectories**
+**Step 4: Create barrel files for new subdirectories (only if the project uses them)**
 
-For each new subdirectory that has 3+ public modules, create a barrel file:
+If — and only if — the project already uses barrels for comparable directories, create one for each new subdirectory with 3+ public modules. Otherwise, have consumers import the module files directly:
 
 | Language | Barrel file   | Example content                                           |
 | -------- | ------------- | --------------------------------------------------------- |
@@ -362,7 +365,7 @@ For each feature:
 
 1. `git mv` all files belonging to that feature into the new directory
 2. Update all import paths (in moved files + consumers)
-3. Create barrel file for the feature directory
+3. Create a barrel file for the feature directory only if the project uses barrels (a feature's public entry point is fine; an internal re-export-everything barrel is not)
 4. Verify build passes
 
 **Step 4: Remove old directories that are now empty**
@@ -392,6 +395,19 @@ Search for all files that reference the moved file by its old path:
 
 ### Step 2: Update Imports
 
+**Prefer language-aware tools.** They rewrite only real import references and recompute relative paths correctly:
+
+| Language   | Preferred tool                                                                                     |
+| ---------- | -------------------------------------------------------------------------------------------------- |
+| JS/TS      | IDE "Move file" refactor (VS Code/WebStorm, via the TS language server), `ts-morph`, `jscodeshift` |
+| Python     | IDE "Move module" refactor (PyCharm, Pylance), `rope`, `libcst` codemods                            |
+| Go         | `gopls` rename/move, `gomvpkg`                                                                     |
+| Rust       | rust-analyzer "move module" / rename                                                               |
+| Java/Kotlin| IntelliJ "Move class/package", OpenRewrite                                                         |
+| C#         | Rider/Visual Studio "Move to namespace"                                                            |
+
+When none is available, `scripts/update-imports.sh` handles the simple case for Python and JS/TS: it only rewrites `import`/`from`/`require` lines that reference the old path, is a dry run by default, and **does not recompute relative paths (`../foo`)** — fix those by hand. Always run the build, type checker and tests afterwards, and review the full diff.
+
 For each consumer, update the import path:
 
 - **Relative imports**: Compute the new relative path from consumer to target
@@ -410,12 +426,15 @@ grep -r "<old_path_keyword>" --include="*.py" --include="*.ts" --include="*.js" 
 
 ### When to Create Barrel Files
 
-| Condition                                        | Action                             |
-| ------------------------------------------------ | ---------------------------------- |
-| Directory has 3+ public modules                  | Create barrel file                 |
-| Splitting a file into 3+ modules in subdirectory | Create barrel file in subdirectory |
-| Moving files from a directory with a barrel      | Update barrel to reflect new paths |
-| Directory has ≤2 files                           | No barrel needed                   |
+Follow the project. In JS/TS especially, internal re-export barrels slow builds and tests, hurt tree-shaking, and are a common source of circular imports — many large codebases ban them.
+
+| Condition                                                    | Action                                    |
+| ------------------------------------------------------------ | ----------------------------------------- |
+| Moving files from/to a directory that has a barrel           | Update the barrel to reflect new paths    |
+| Project already uses barrels for comparable directories      | Create one for new directories with 3+ public modules |
+| JS/TS project without barrels, or linting against them       | Do not create one; import modules directly |
+| Python package / Rust module                                 | Keep `__init__.py` / `mod.rs` correct as the module system requires |
+| Library package entry point (`exports` in `package.json`)    | Keep it — it is the public API           |
 
 ### Barrel File Content by Language
 
@@ -551,7 +570,7 @@ After completing all tasks in a phase:
 - [ ] No circular imports introduced
 - [ ] All barrel files are up to date
 - [ ] Public API surface is preserved (consumers unchanged)
-- [ ] No source files remain in the project root
+- [ ] No misplaced source files remain in the project root (language/tooling entry points like `main.go`, `manage.py`, tool configs are fine)
 - [ ] No empty directories remain
 - [ ] The audit report's progress checklist is updated
 
@@ -664,7 +683,7 @@ For each oversized file:
 - [ ] Identified natural module boundaries
 - [ ] Created new module files
 - [ ] Moved code into new files preserving public API
-- [ ] Created/updated barrel files
+- [ ] Updated existing barrel files (created new ones only if the project uses barrels)
 - [ ] Updated all consumer import paths
 - [ ] Verified build and tests pass
 - [ ] Committed file split
@@ -685,8 +704,8 @@ For each bloated directory:
 - [ ] Created subdirectories by domain
 - [ ] Moved files in batches (3-5 at a time)
 - [ ] Updated imports after each batch
-- [ ] Created barrel files for new subdirectories
-- [ ] Updated parent barrel files
+- [ ] Created barrel files for new subdirectories (only if the project uses barrels)
+- [ ] Updated parent barrel files (if any)
 - [ ] Verified build and tests pass after each batch
 - [ ] Committed directory split
 
@@ -703,7 +722,7 @@ For architecture migration (if applicable):
 - [ ] Created target directory skeleton
 - [ ] Moved one feature at a time
 - [ ] Updated all import paths per feature
-- [ ] Created feature barrel files
+- [ ] Created feature entry points/barrels (only if the project uses them)
 - [ ] Removed old empty directories
 - [ ] Verified build and tests pass after each feature move
 - [ ] Committed each feature migration

@@ -299,7 +299,7 @@ __all__ = [
 ### Module Mechanics
 
 - **Module unit:** Any `.js` / `.ts` / `.tsx` / `.jsx` file with `export`/`import` is an ES Module.
-- **Barrel file:** `index.ts` (or `index.js`) re-exports from sibling modules.
+- **Barrel file:** `index.ts` (or `index.js`) re-exports from sibling modules. Optional — only add one if the project already uses barrels (they can slow builds/tests and cause circular imports in large apps).
 - **Import mechanism:** `import { X } from './module'`, `import X from './module'` (default), `export { X }`, `export default X`
 - **Visibility:** Only `export`ed symbols are visible outside the module. Everything else is private.
 - **Circular deps:** Common in JS/TS. Check for cycles when splitting.
@@ -574,7 +574,7 @@ export type { Order, OrderItem } from "./types";
 ### Import Update Checklist
 
 - [ ] Create new `.ts`/`.tsx` files for extracted modules
-- [ ] Create `index.ts` barrel to re-export all public symbols
+- [ ] If the project uses barrels, create an `index.ts` barrel to re-export public symbols; otherwise point consumers at the new module files directly
 - [ ] Update consumers: `import { X } from './OrderDashboard'` → `import { X } from './orders'`
 - [ ] Check for circular dependencies (A imports B imports A)
 - [ ] Run `tsc --noEmit` and `npm test`

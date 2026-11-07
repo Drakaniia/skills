@@ -23,11 +23,11 @@ The loop: **audit → fix → prevent.** Audit finds the problems,
 
 ## Standing rule: 400-line files
 
-Check a file's current line count **before** editing or creating it.
+Check a file's line count **before** editing it (or the project's own limit,
+e.g. ESLint `max-lines`).
 
-- **>350 lines** and the edit pushes it toward/over 400 → warn and propose splitting.
-- **>400 lines** → do not add to it unprompted. Propose the split first.
+- **>350 lines** and the edit pushes it past 400 → warn and propose a split.
+- **>400 lines** → make the requested change, flag the size, propose a split.
 
-A ~400-line file usually mixes concerns (SoC / SRP), which is what makes it
-hard to review and test. Flag it, but do not split it as a drive-by in an
-unrelated change — route to `folder-architecture` + `code-design` for the real fix.
+Never split as a drive-by — route to `folder-architecture` + `code-design`.
+All thresholds are advisory; project rules (linters, `AGENTS.md`) win.

@@ -2,6 +2,29 @@
 
 ## [Unreleased]
 
+Hardening for large production codebases: the skills now advise instead of
+block, defer to each project's own rules, and stop prescribing JS/TS barrels.
+
+### Changed
+
+- **Thresholds are advisory, not hard blocks.** `folder-architecture` no longer has 🔴 blockers: file count, line count, nesting depth and root-level checks are 🟡 warnings that are reported to the user, never "refuse" or "restructure unprompted". The skills also no longer move, rename or split files the task did not touch.
+- **Project rules take precedence.** Every skill (and the router) now defers to the project's linter/formatter limits (`max-lines`, `max-depth`, `max-params`, complexity rules), `AGENTS.md`/`CLAUDE.md`, and framework conventions. Import ordering follows the project's formatter/linter when one exists.
+- **Nesting depth is measured from the source root**, and framework-dictated paths are exempt (Java/Kotlin packages, Next.js/Nuxt/SvelteKit route trees, Rails/Django, Go `cmd/`/`internal/`). Language/tooling root files (`main.go`, `manage.py`, tool configs) are no longer flagged as misplaced.
+- **No new JS/TS barrel files by default.** Barrels are only updated where they already exist, or created where the project already uses them; Python `__init__.py` and Rust `mod.rs` are still kept correct. Applies to `folder-architecture`, `implement-folder-architecture`, `audit-codebase` and the shared references.
+- **`code-design` limits are guidelines.** Nesting ≤2, ≤3 params and similar numbers are review heuristics; the project's linter is the enforcement mechanism.
+- **The router's 400-line rule no longer blocks edits.** An oversized file still gets the requested change, with the size flagged and a split proposed.
+- **`implement-folder-architecture` prefers language-aware refactoring tools** (IDE move refactors, ts-morph, jscodeshift, rope, gopls, rust-analyzer, OpenRewrite) and recommends one PR per phase/feature move in large repos.
+
+### Fixed
+
+- **`update-imports.sh --apply` could corrupt code.** It ran `sed s/<basename>/<new-basename>/g` over whole files, rewriting identifiers, strings and comments that merely contained the module name. It now rewrites only import lines (`import`/`export … from`, `require()`, dynamic `import()`, `jest.mock`/`vi.mock`, Python `from`/`import`), matches whole path segments (`string_utils` no longer matches `string_utils_extra`), handles Python dotted and src-layout imports, escapes paths safely, prints a unified diff in dry-run mode, and lists relative imports it did not rewrite.
+- **`node_modules` and `.git` were never excluded** by `update-imports.sh` or `find-consumers.sh`: the `grep -v "*/node_modules/*"` filter was a glob passed to a regex and matched nothing. Both scripts now use `--exclude-dir`.
+- **`find-consumers.sh` printed `(none)` after real results** when more than 20 matches truncated the pipe, and skipped `.mjs`/`.cjs`/`.mts`/`.cts` files.
+
+### Added
+
+- **`tests/update-imports.test.mjs`** — regression tests for import-line-only rewriting, `node_modules` exclusion, relative-import reporting and dry-run behaviour. Skipped when `bash` is unavailable.
+
 ## [2.2.1] — 2026-10-09
 
 ### Fixed

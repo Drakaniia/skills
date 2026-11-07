@@ -137,11 +137,11 @@ components/
 - **Module unit:** Any `.js`/`.ts`/`.tsx`/`.jsx` file with `export`/`import` is an ES Module.
 - **Import mechanism:** `import { X } from './module'` (named), `import X from './module'` (default), `export { X }`, `export default X`
 - **Visibility:** Only `export`ed symbols are visible outside the module. Everything else is private.
-- **Barrel file:** `index.ts` or `index.js` re-exports from sibling modules.
-- **Folder creation:** When extracting 3+ files, create a subdirectory with an `index.ts` barrel. For 1-2 files, keep in same directory.
+- **Barrel file:** `index.ts` or `index.js` re-exports from sibling modules. Optional in JS/TS — follow the project. In large apps internal barrels often slow builds/tests, defeat tree-shaking and cause circular imports, so many codebases ban them; a library's package entry point is the exception.
+- **Folder creation:** When extracting 3+ files, create a subdirectory. Add an `index.ts` barrel only if the project already uses barrels; otherwise consumers import the module files directly. For 1-2 files, keep in same directory.
 - **Common pitfalls:**
   - Circular dependencies are common — check for cycles when splitting
-  - `index.ts` barrel must be created/updated to preserve the public API
+  - If the project uses barrels, the `index.ts` barrel must be updated to preserve the public API; if not, update consumers' import paths instead
   - Default exports must be handled carefully when re-exporting
 - **See also:** [SPLITTING-GUIDE.md](SPLITTING-GUIDE.md) for full before/after code examples
 

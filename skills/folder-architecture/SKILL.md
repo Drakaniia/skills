@@ -28,6 +28,8 @@ Use this skill to act as a **Structure Guardian** — proactively enforcing clea
 - **Follow existing conventions**: When the project already has a pattern (even if imperfect), match it for new files. Only proactively restructure when clear rules are violated.
 - **Respect framework defaults**: Don't fight established conventions (Rails MVC, Django apps, Next.js App Router, Go's `internal/`).
 - **Feature-first by default**: Prefer grouping by domain/feature over technical layering. Let the AI choose the best architecture pattern based on project size and complexity.
+- **Project rules win**: The thresholds below are defaults for projects that have no rules of their own. Anything the project already enforces — linter/formatter config (ESLint, Ruff, golangci-lint, Checkstyle, rustfmt…), framework structure, or written conventions (`AGENTS.md`, `CLAUDE.md`, `CONTRIBUTING.md`, ADRs) — takes precedence, and these checks must never contradict it.
+- **Stay in scope**: Apply checks to the files the current task touches. Never move, rename, or split files the user did not ask about; report structural issues instead and let the user decide.
 - **Self-contained**: See [references/ORGANIZATION-PATTERNS.md](references/ORGANIZATION-PATTERNS.md) for language-specific patterns and [references/SPLITTING-GUIDE.md](references/SPLITTING-GUIDE.md) for file-splitting mechanics.
 
 ## When This Skill Activates
@@ -40,22 +42,30 @@ This skill activates **every time** the AI adds or edits code:
 - Adding new imports/exports
 - Restructuring existing code (moving files, renaming)
 
-## Thresholds (Hard Defaults)
+## Thresholds (Defaults)
 
-| #   | Check                        | Threshold                                  | Severity      | Action                                                                                                                |
-| --- | ---------------------------- | ------------------------------------------ | ------------- | --------------------------------------------------------------------------------------------------------------------- |
-| 1   | **Directory file count**     | >30 files per directory                    | 🔴 Blocker    | Create subdirectory before placing file                                                                               |
-| 2   | **File line count (growth)** | File will cross >400 lines after edits     | 🔴 Blocker    | Warn and suggest splitting                                                                                            |
-| 3   | **Nesting depth**            | >4 levels deep                             | 🔴 Blocker    | HARD BLOCK: Do not create deeper than 4 levels. Place the file at a shallower level or flatten the target tree first. |
-| 4   | **Root-level source code**   | Any source file in project root            | 🔴 Blocker    | Place in appropriate subdirectory                                                                                     |
-| 5   | **Config-in-source**         | Config files mixed with source code        | 🟡 Warning    | Move to `config/`                                                                                                     |
-| 6   | **Naming consistency**       | New file doesn't match existing convention | 🟡 Warning    | Rename to match project pattern                                                                                       |
-| 7   | **Misplaced file**           | File type doesn't match parent directory   | 🟡 Warning    | Move to appropriate directory                                                                                         |
-| 8   | **Dumping ground**           | Adding to `utils/`, `helpers/`, `shared/`  | 🟡 Warning    | Check if feature-local placement is better                                                                            |
-| 9   | **Barrel file stale**        | New file added without updating barrel     | 🟡 Warning    | Auto-update barrel (index.ts, **init**.py, etc.)                                                                      |
-| 10  | **Circular import risk**     | New import may create a cycle              | 🟢 Suggestion | Check import chain                                                                                                    |
+These are **heuristics, not hard rules**. None of them blocks a file operation on its own: a 🟡 warning means "tell the user and suggest a fix", never "refuse" or "restructure unprompted".
+
+| #   | Check                        | Default threshold                                 | Severity      | Action                                                                              |
+| --- | ---------------------------- | ------------------------------------------------- | ------------- | ----------------------------------------------------------------------------------- |
+| 1   | **Directory file count**     | >30 files per directory                           | 🟡 Warning    | Suggest a subdirectory; place the new file per the existing pattern meanwhile       |
+| 2   | **File line count (growth)** | File will cross >400 lines after edits            | 🟡 Warning    | Warn and suggest splitting                                                          |
+| 3   | **Nesting depth**            | >4 levels below the source root (see note)        | 🟡 Warning    | Prefer a shallower location when one fits; never fight framework-mandated paths     |
+| 4   | **Root-level source code**   | Source file in project root (see exemptions)      | 🟡 Warning    | Suggest a subdirectory unless the language/tooling expects it at the root           |
+| 5   | **Config-in-source**         | Config files mixed with source code               | 🟢 Suggestion | Suggest `config/` only for app config; tool configs stay where the tool expects     |
+| 6   | **Naming consistency**       | New file doesn't match existing convention        | 🟡 Warning    | Name the new file to match; do not rename existing files unprompted                 |
+| 7   | **Misplaced file**           | File type doesn't match parent directory          | 🟡 Warning    | Suggest the appropriate directory                                                   |
+| 8   | **Dumping ground**           | Adding to `utils/`, `helpers/`, `shared/`         | 🟡 Warning    | Check if feature-local placement is better                                          |
+| 9   | **Barrel file stale**        | An **existing** barrel misses a new public export | 🟢 Suggestion | Update it only if the project already uses barrels there (see Barrel File Policy)   |
+| 10  | **Circular import risk**     | New import may create a cycle                     | 🟢 Suggestion | Check import chain                                                                  |
+
+> **Precedence**: If the project configures any of these limits itself (e.g. ESLint `max-lines`, `max-depth`, `max-params`, Ruff `C901`, a documented max file size), use the project's value and skip the default. Treat these defaults as advisory guidance; they are not suitable as CI gates — use linters for that.
 
 > **Adjusting thresholds**: For small projects (<50 files), use stricter limits (≤15 files/dir, ≤200 lines/file). For large projects (>500 files), relax to ≤50 files/dir, ≤600 lines/file.
+
+> **Nesting depth is measured from the source root**, not the repository root: `src/`, `lib/`, `app/`, `src/main/java/<package-root>/`, a monorepo package's own `src/`, etc. Paths a language or framework dictates are exempt — Java/Kotlin package directories (`com/acme/...`), Next.js/Nuxt/SvelteKit route trees (`app/(group)/[id]/settings/page.tsx`), Rails/Django conventions, Go `internal/` and `cmd/` layouts.
+
+> **Root-level exemptions**: Files that the language or tooling expects at the root are fine there — Go `main.go`/`doc.go` in single-binary or library modules, `setup.py`/`manage.py`/`conftest.py`, `build.rs`, `Rakefile`, `Gemfile`, tool configs (`tsconfig.json`, `eslint.config.js`, `vite.config.ts`, `pyproject.toml`, `Cargo.toml`, …), and single-file scripts in projects that are a single script.
 
 ## Workflow: Before Every File Operation
 
@@ -93,15 +103,15 @@ ask_user(
 
 Before placing a new file in a directory:
 
-- [ ] **File count check**: Count files in the target directory. If >30 files, **create a subdirectory** before adding the file.
-- [ ] **Nesting depth check**: Is the directory >4 levels from the project root? If so, **do not create deeper**. Suggest flattening or placing the file where nesting is shallower.
+- [ ] **File count check**: Count files in the target directory. If >30 files, **suggest** a subdirectory to the user. Do not reorganize the existing files as part of an unrelated change.
+- [ ] **Nesting depth check**: Is the directory >4 levels below the source root (framework-mandated paths excluded)? If so, prefer a shallower location when an equally good one exists, and mention the depth to the user. Do not flatten existing trees unprompted.
 - [ ] **Dumping ground check**: Is the directory named `utils/`, `helpers/`, `shared/`, `common/`, `misc/`? If so, verify the new file truly belongs there (must be used by 3+ features). Otherwise, suggest a feature-local location.
 - [ ] **Directory theme check**: Does the directory name match the file type? (e.g., don't put a `.py` file in `images/`, don't put a config file in `components/`)
 
 ### Step 3: Check File Placement
 
-- [ ] **Root check**: If the file would go in the project root, **move it** to `src/`, `lib/`, or an appropriate subdirectory. Root is only for: README.md, LICENSE, CI config, dependency manifests (package.json, Cargo.toml, etc.), and build config.
-- [ ] **Config check**: If the file is a config file (`.yml`, `.json`, `.toml`, `.ini`), does it belong in a `config/` directory? Flag if mixed with source code.
+- [ ] **Root check**: If a new source file would go in the project root, prefer `src/`, `lib/`, or an appropriate subdirectory — unless it is one of the root-level exemptions above (language entry points, tool configs, dependency manifests, CI config, README/LICENSE).
+- [ ] **Config check**: Tool configs (`tsconfig.json`, `.eslintrc`, `pyproject.toml`, `vite.config.ts`, …) stay wherever the tool looks for them — usually the root. Only application/runtime config mixed into source directories is worth flagging.
 - [ ] **Test mirroring**: For test files, ensure the test path mirrors the source path. E.g., `src/features/users/user.service.ts` → `tests/features/users/user.service.test.ts`.
 - [ ] **Feature proximity**: Check if there's an existing feature folder related to the new file. Prefer placing the file within that feature's directory tree.
 
@@ -114,12 +124,8 @@ Before placing a new file in a directory:
 
 ### Step 5: Check Import Hygiene
 
-- [ ] **Import ordering**: Organize imports in this order with blank-line separators:
-  1. Standard library / built-in modules
-  2. Third-party packages / frameworks
-  3. Local / project imports
-  4. Relative imports (if used, prefer absolute)
-- [ ] **Barrel file update**: If the directory has a barrel file (`index.ts`, `__init__.py`, `mod.rs`), add a re-export line for the new file.
+- [ ] **Import ordering**: If the project has a formatter or linter that orders imports (Prettier plugins, `eslint-plugin-import`/`simple-import-sort`, Biome, isort, Ruff `I`, gofmt/goimports, rustfmt), follow it and run it — do not hand-order against it. Only without such tooling, use: standard library → third-party → local/project → relative, separated by blank lines. Match the project's existing absolute-vs-relative style rather than switching it.
+- [ ] **Barrel file update**: If the directory **already** has a barrel file (`index.ts`, `__init__.py`, `mod.rs`) that re-exports its siblings, add a re-export for the new public symbol. Never introduce a new barrel in JS/TS unless the project already uses them for that kind of directory (see Barrel File Policy).
 - [ ] **Circular dependency check**: If adding a new import, verify it does not create a direct A→B→A cycle. Trace the immediate import chain of the imported module.
 
 ### Step 6: Check for Oversized Files (Modifications)
@@ -209,16 +215,22 @@ The `shared/`, `common/`, or `lib/` directory is permitted but **strictly limite
 
 ## Barrel File Policy
 
-Whenever adding a new file that exports symbols, check if the enclosing directory has a barrel file:
+**Follow the project. Never create barrel files by default.**
 
-| Language | Barrel file                    | Update action                                   |
-| -------- | ------------------------------ | ----------------------------------------------- |
-| Python   | `__init__.py`                  | Add `from .new_module import ExportedSymbol`    |
-| JS/TS    | `index.ts` or `index.js`       | Add `export { X } from './new-module'`          |
-| Rust     | `mod.rs`                       | Add `pub mod new_module;` and re-export         |
-| Go       | N/A (package-level visibility) | No barrel needed — same package is auto-visible |
+Barrel files behave very differently per language:
 
-If no barrel file exists and only 1-2 files are in the directory, do not create one. Barrel files are only needed when a directory has 3+ public modules.
+- **Rust `mod.rs` / Python `__init__.py`** are part of the module system. Keep them correct whenever you add a module (Rust requires `pub mod`; Python re-exports only if the package already re-exports its submodules).
+- **JS/TS `index.ts`** re-export files are optional and, in large apps, often a liability: they defeat tree-shaking in some bundlers, slow down test runners and dev servers (importing one symbol loads the whole barrel), and are a common source of circular imports. Many large codebases ban them (e.g. via `eslint-plugin-no-barrel-files`) and Next.js ships `optimizePackageImports` to work around them.
+
+| Situation                                                  | Action                                                                  |
+| ---------------------------------------------------------- | ----------------------------------------------------------------------- |
+| Directory already has a barrel that re-exports siblings    | Add the new public export to it                                         |
+| JS/TS directory without a barrel                           | Do **not** create one; consumers import from the module file directly   |
+| Package entry point (`src/index.ts` listed in `exports`)   | Keep it — it is the public API of a library, not an internal barrel     |
+| Project lints against barrels / uses direct imports        | Never add re-exports                                                    |
+| Python package that re-exports via `__init__.py`           | Add `from .new_module import ExportedSymbol` (and `__all__` if used)    |
+| Rust                                                       | Add `pub mod new_module;` (re-export with `pub use` only if the parent already does) |
+| Go                                                         | N/A — same package is auto-visible                                      |
 
 ## Language-Specific Patterns
 
@@ -274,14 +286,15 @@ Before creating or modifying any file, verify every applicable item:
 ### Pre-File Creation
 
 - [ ] **Step 1**: Detected project convention (naming, architecture pattern)
-- [ ] **Step 2**: Target directory is healthy (<30 files, ≤4 levels deep)
+- [ ] **Step 0**: Checked for project-defined rules (linter config, `AGENTS.md`/`CLAUDE.md`, framework structure) — they override the defaults here
+- [ ] **Step 2**: Target directory health checked (file count, depth below source root); any concern reported, not auto-fixed
 - [ ] **Step 2**: Not adding to a dumping ground (utils/shared verified)
-- [ ] **Step 3**: File is not in project root
-- [ ] **Step 3**: Config files go in config/ directory
+- [ ] **Step 3**: New source file is not in the project root (unless a root-level exemption)
+- [ ] **Step 3**: Tool configs left where their tool expects them
 - [ ] **Step 3**: Tests mirror source structure
 - [ ] **Step 4**: File naming matches project convention
-- [ ] **Step 5**: Imports are correctly ordered
-- [ ] **Step 5**: Barrel file is updated (if exists)
+- [ ] **Step 5**: Imports ordered by the project's formatter/linter (or the fallback order if none)
+- [ ] **Step 5**: Existing barrel file updated (no new JS/TS barrels created)
 - [ ] **Step 5**: No circular import created
 
 ### Pre-File Modification
