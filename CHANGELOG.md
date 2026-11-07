@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [2.3.0] — 2026-11-07
+
 Hardening for large production codebases: the skills now advise instead of
 block, defer to each project's own rules, and stop prescribing JS/TS barrels.
 

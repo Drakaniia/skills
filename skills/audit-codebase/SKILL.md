@@ -12,7 +12,7 @@ allowed-tools:
   - look_at
 metadata:
   language: language-agnostic
-  version: "2.2.1"
+  version: "2.3.0"
   tags: codebase-audit, codebase-health, structural-analysis, refactoring, code-quality
 ---
 
