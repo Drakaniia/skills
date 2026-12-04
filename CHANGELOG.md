@@ -1,5 +1,20 @@
 # Changelog
 
+## [Unreleased]
+
+### Fixed
+
+- **Claude Code and Codex plugin installs were missing the shared references.** Marketplace installs clone the repo, and `skills/{audit-codebase,folder-architecture,implement-folder-architecture}/references/{ORGANIZATION-PATTERNS,SPLITTING-GUIDE}.md` were gitignored, so those skills linked to files that did not exist. The copies are now committed; CI already fails on drift, and a new test fails if they stop being tracked. Reverses the "build-time generated" trade-off from 2.0.0.
+- **`code-design` linked to `_shared/references/ORGANIZATION-PATTERNS.md`**, a repo-root path that no install has. It now gets its own synced copies of both shared references.
+- **Bundled scripts were invisible to agents.** `audit-codebase` (`check-file-sizes.sh`, `scan-codebase.sh`), `code-design` (`check-function-complexity.sh`) and `implement-folder-architecture` (`find-consumers.sh`) now document their scripts, and `audit-codebase/references/REFERENCE.md` no longer says `scripts/` was removed.
+- **Host-specific tool names.** Skills told the agent to call `ask_user` (OpenCode only). They now say "ask the user" and name each host's tool where it matters.
+
+### Changed
+
+- **Removed `allowed-tools` from every skill.** Its lowercase names (`read`, `bash`, `look_at`, `ask_user`) matched no Claude Code tool, so it pre-approved nothing; other hosts ignore the field. Correct Claude names would have let the skills write files and run shell commands without a permission prompt.
+- **`implement-folder-architecture/SKILL.md` cut from 739 to under 500 lines.** Phase 3 procedures, the import/barrel protocol and the execution checklist moved to `references/STRUCTURAL-REFACTORING.md`, `references/IMPORTS-AND-BARRELS.md` and `references/EXECUTION-CHECKLIST.md`, loaded on demand.
+- **readme:** `npx skills add Drakaniia/skills --all` installs into every agent; documented `-a <agent>` and what the skills CLI copies.
+
 ## [2.4.0] — 2026-12-04
 
 Upgraded `folder-architecture` and the shared patterns into a Modular-Slice code organization, boundary isolation, and semantic naming system for large codebases.
