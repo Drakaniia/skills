@@ -478,6 +478,6 @@ Is the project tiny (<30 files, single concern)?
 
 For existing legacy **Layered** codebases (`controllers/`, `services/`, `repositories/`):
 
-- Do **not** auto-migrate untouched code — match existing placement or confirm migration via `ask_user`
+- Do **not** auto-migrate untouched code — match existing placement or confirm migration with the user
 - Isolate new capabilities as Modular-Slices when the user approves incremental strangler migration
 - Enforce boundary linters (`dependency-cruiser`, `eslint-plugin-boundaries`, `import-linter`, `tach`, Go `internal/`, Rust crates) once a codebase exceeds ~200 files
