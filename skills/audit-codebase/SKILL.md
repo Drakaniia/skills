@@ -65,6 +65,9 @@ The agent performs the audit by directly inspecting the codebase using:
   This reveals the files with the most lines — candidates for splitting into smaller modules.
 
 - **Content reading tools** — to inspect oversized files and understand their structure
+- **Bundled scripts** (optional shortcuts, need `bash`; paths are relative to this skill's directory):
+  - [scripts/check-file-sizes.sh](scripts/check-file-sizes.sh) `<target-dir> [threshold=400]` — source files over the line threshold, largest first
+  - [scripts/scan-codebase.sh](scripts/scan-codebase.sh) `<target-dir>` — file count per directory, empty directories, file count by extension
 
 > **Tip:** When auditing a codebase, use `wc -l` to quickly surface the largest files. Sort by line count descending, then investigate any file exceeding the 400-line threshold. For language-specific guidance on how to split these oversized files (including import updates, module structures, and before/after examples), see [SPLITTING-GUIDE.md](references/SPLITTING-GUIDE.md).
 

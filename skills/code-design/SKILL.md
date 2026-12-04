@@ -224,6 +224,8 @@ def create_user_handler(db, email, name):
 
 Before writing every function (or during code review), run through this checklist:
 
+> **Optional quick scan:** [scripts/check-function-complexity.sh](scripts/check-function-complexity.sh) `<file-or-directory>` (needs `bash`) flags deep nesting and side-effect words in function names. Its hits are signals to read the function, not verdicts.
+
 ### Step 1: Check Purity
 
 - [ ] Does the function read or write any external state (file, DB, global, network)?

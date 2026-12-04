@@ -8,7 +8,7 @@ After any file move or rename, follow this exact protocol:
 
 ### Step 1: Find All Consumers
 
-Search for all files that reference the moved file by its old path:
+Search for all files that reference the moved file by its old path. The bundled [../scripts/find-consumers.sh](../scripts/find-consumers.sh) `<module-path> [target-dir]` (needs `bash`) runs these searches for every language below; or run them by hand:
 
 | Language | Search Pattern                                                                 |
 | -------- | ------------------------------------------------------------------------------ |
@@ -34,7 +34,7 @@ Search for all files that reference the moved file by its old path:
 | Java/Kotlin| IntelliJ "Move class/package", OpenRewrite                                                         |
 | C#         | Rider/Visual Studio "Move to namespace"                                                            |
 
-When none is available, `scripts/update-imports.sh` handles the simple case for Python and JS/TS: it only rewrites `import`/`from`/`require` lines that reference the old path, is a dry run by default, and **does not recompute relative paths (`../foo`)** — fix those by hand. Always run the build, type checker and tests afterwards, and review the full diff.
+When none is available, the bundled [../scripts/update-imports.sh](../scripts/update-imports.sh) handles the simple case for Python and JS/TS: it only rewrites `import`/`from`/`require` lines that reference the old path, is a dry run by default, and **does not recompute relative paths (`../foo`)** — fix those by hand. Always run the build, type checker and tests afterwards, and review the full diff.
 
 For each consumer, update the import path:
 
