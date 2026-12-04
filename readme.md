@@ -12,8 +12,14 @@ Agent skills are reusable instructions that coding agents (Claude Code, Codex, O
 ### Any agent — `npx skills`
 
 ```bash
-# Install all five skills
+# Install all five skills into every supported agent, no prompts
+npx skills add Drakaniia/skills --all
+
+# Install all five skills (prompts for which agents)
 npx skills add Drakaniia/skills
+
+# Install into specific agents only
+npx skills add Drakaniia/skills --skill '*' -a claude-code -a codex -a cursor
 
 # Install specific skills
 npx skills add Drakaniia/skills --skill folder-architecture
@@ -28,7 +34,7 @@ npx skills add Drakaniia/skills --list
 
 This uses the [skills CLI](https://github.com/vercel-labs/skills) by Vercel Labs, which installs agent skills into OpenCode, Claude Code, Codex, Cursor, and many other agents. Requires [Node.js](https://nodejs.org) for `npx`.
 
-The skills CLI copies the `SKILL.md` directories only. It does not register the session-start hook, and the shared `ORGANIZATION-PATTERNS.md` / `SPLITTING-GUIDE.md` references are build output that is not committed, so they are absent from an `npx skills` install. Use a plugin install below to get both.
+The skills CLI copies each skill directory whole (`SKILL.md`, `references/`, `scripts/`) into `.agents/skills/` and links it into each agent's own skills folder (`.claude/skills/` for Claude Code). It does not register the session-start hook; the `codebase-health` router skill loads on demand instead. Use a plugin install below to get the hook. The bundled `scripts/*.sh` need `bash` (Git Bash on Windows); every skill also works without them.
 
 ### Claude Code
 
