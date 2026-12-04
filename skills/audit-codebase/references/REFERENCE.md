@@ -422,7 +422,7 @@ flowchart LR
 
 ## AI-Driven Scanning: Hybrid `find + wc` Pipeline
 
-Since the `scripts/` directory has been removed, the AI performs all auditing by inspecting the codebase directly. Always use the **hybrid `find + wc` pipeline** — pipe `find` results through `wc -l` and `sort` — rather than bare `find` alone. This gives you line counts, file counts, and sorted output in one pass.
+The AI performs the audit by inspecting the codebase directly; the bundled `scripts/check-file-sizes.sh` and `scripts/scan-codebase.sh` wrap the same pipelines. Always use the **hybrid `find + wc` pipeline** — pipe `find` results through `wc -l` and `sort` — rather than bare `find` alone. This gives you line counts, file counts, and sorted output in one pass.
 
 The key command for **Metric 2 (File Line Count)** is the hybrid `find + wc` pipeline:
 
