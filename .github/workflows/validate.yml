@@ -79,10 +79,9 @@ jobs:
             fi
           done
 
-  # Replaces the old check-cross-references job. The per-skill reference copies
-  # are generated artifacts (gitignored, see spec 5.11), so they no longer exist
-  # in a fresh checkout and diffing them against the canonical files is a
-  # guaranteed false failure. sync-references.sh --check now owns that concern.
+  # The per-skill reference copies are generated but committed (git-based
+  # plugin installs need them). --check fails on a copy that differs from
+  # _shared/references/; git diff then catches any copy the run had to write.
   check-generated-clean:
     name: Check Generated References Are In Sync
     runs-on: ubuntu-latest

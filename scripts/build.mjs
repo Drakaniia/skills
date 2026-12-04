@@ -36,10 +36,9 @@ const validateOnly = process.argv.includes("--validate-only");
 const syncOnly = process.argv.includes("--sync-only");
 
 if (!validateOnly) {
-  // The generated references are gitignored build output, so a checkout that
-  // skipped the sync publishes a tarball with three skills missing half their
-  // references/. Never a skip: that failure is invisible until an installer
-  // reports a dangling link.
+  // The generated references are committed, but a stale checkout would still
+  // publish stale copies. Never a skip: that failure is invisible until an
+  // installer reports a dangling link or outdated guidance.
   if (spawnSync("bash", ["--version"], { stdio: "ignore" }).error) {
     console.error(
       "fail  sync references: bash not on PATH.\n" +
