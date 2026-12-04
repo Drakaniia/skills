@@ -13,7 +13,7 @@ Do not force heavy layering on tiny scripts, and do not switch architectures mid
 | **Large (200–500+ files)** | Deep Modular-Slices | `features/<domain>/{api,domain,use-cases,infra,components,internal}/` | Automated boundary linter (`dependency-cruiser`, `eslint-plugin-boundaries`, `import-linter`) |
 | **Multi-team (>500 files)** | Workspace Packages / Crates | `apps/*`, `packages/feature-*`, `packages/shared-*` | Package `exports` / Go `internal/` / Rust workspace crates / build-graph boundaries |
 
-**Legacy Layered Codebases:** If an existing repo already uses top-level `controllers/`, `services/`, `repositories/`, do not scatter inconsistent slices unprompted. Match existing placement unless the user confirms an incremental strangler migration via `ask_user`.
+**Legacy Layered Codebases:** If an existing repo already uses top-level `controllers/`, `services/`, `repositories/`, do not scatter inconsistent slices unprompted. Match existing placement unless the user confirms an incremental strangler migration when asked.
 
 ## 2. Unidirectional Dependency Matrix
 

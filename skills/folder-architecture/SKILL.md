@@ -68,12 +68,12 @@ Run this checklist in order before creating or editing any file:
    - **Architecture pattern**: flat (<30 files), Modular-Slice (`features/`, `modules/`), legacy Layered (`controllers/`, `services/`), or framework-mandated (Next.js `app/`, Django, Rails).
    - **Boundary mechanism**: `api/`, `public.ts`, Go `internal/`, Rust visibility, or existing barrels (`__init__.py`, `mod.rs`, `index.ts`).
 
-#### Step 1a: Confirm Architecture Pattern (`ask_user` checkpoint)
+#### Step 1a: Confirm Architecture Pattern (ask-the-user checkpoint)
 
-When structure is **ambiguous** (mixed signals, blank 30+ file repo, or legacy layered project crossing ~50+ files without clear slice conventions), **use `ask_user`** before placing files:
+When structure is **ambiguous** (mixed signals, blank 30+ file repo, or legacy layered project crossing ~50+ files without clear slice conventions), **ask the user** before placing files, with your agent's question tool if it has one (e.g. `AskUserQuestion` in Claude Code, `ask_user` in OpenCode):
 
 ```text
-ask_user(
+ask(
   question: "Architecture pattern is ambiguous. Which should I enforce?",
   options:
     a) Modular-Slice (Recommended for 30+ files) — features/<domain>/{api,domain,use-cases,infra,internal}/ + shared/
@@ -83,7 +83,7 @@ ask_user(
 )
 ```
 
-Skip `ask_user` when the pattern is already clear (e.g., `src/features/` exists, framework mandates layout, or `<30` files). Never auto-migrate a legacy layered codebase without user confirmation.
+Skip the question when the pattern is already clear (e.g., `src/features/` exists, framework mandates layout, or `<30` files). Never auto-migrate a legacy layered codebase without user confirmation.
 
 ### Step 2: Check Directory Health & Contention Hotspots
 
@@ -170,7 +170,7 @@ src/
 ## Execution Checklist
 
 - [ ] **Rules & context**: Checked project configs/linters (`AGENTS.md`, ESLint, `dependency-cruiser`, `import-linter`) — project rules override defaults
-- [ ] **Architecture**: Confirmed pattern (or asked via `ask_user` if ambiguous) and verified unidirectional flow (`app → features/*/api → shared`, no `domain → infra`)
+- [ ] **Architecture**: Confirmed pattern (or asked the user if ambiguous) and verified unidirectional flow (`app → features/*/api → shared`, no `domain → infra`)
 - [ ] **Isolation & hotspots**: No cross-slice `internal/` import, no `export *` wildcard barrel, no unapproved `utils/`/`shared/` or central `routes.ts`/`types.ts`/`constants.ts` hotspot
 - [ ] **Placement & colocation**: Placed in owning slice with colocated unit test/schema/errors (unless repo mandates mirrored `tests/`)
 - [ ] **Semantic naming**: Plural collections, singular contexts/layers, `<subject>.<role>.<ext>` (or `PascalCase` UI), zero catch-all names (`manager`, `processor`, `helpers`)
