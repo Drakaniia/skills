@@ -5,7 +5,7 @@ license: MIT
 compatibility: OpenCode >= 1.0, Claude Code >= 2.0, Codex CLI, Cursor, Gemini CLI
 metadata:
   language: language-agnostic
-  version: "2.4.0"
+  version: "2.4.1"
   tags: code-design, code-quality, clean-code, function-design, cognitive-load, single-responsibility, pure-functions, side-effects, guard-clauses
 ---
 
