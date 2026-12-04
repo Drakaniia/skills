@@ -24,7 +24,7 @@ set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 SHARED_REF="$REPO_ROOT/_shared/references"
-SKILLS="audit-codebase folder-architecture implement-folder-architecture"
+SKILLS="audit-codebase code-design folder-architecture implement-folder-architecture"
 REFS="ORGANIZATION-PATTERNS.md SPLITTING-GUIDE.md"
 
 CHECK=0
