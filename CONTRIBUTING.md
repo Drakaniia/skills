@@ -35,19 +35,17 @@ skills/<skill-name>/
 
 #### Shared References Are Generated
 
-`ORGANIZATION-PATTERNS.md` and `SPLITTING-GUIDE.md` exist as a single canonical copy in `_shared/references/`. The per-skill copies under `skills/*/references/` are **build output**: they are gitignored, regenerated on every build, and overwritten byte-for-byte.
+`ORGANIZATION-PATTERNS.md` and `SPLITTING-GUIDE.md` exist as a single canonical copy in `_shared/references/`. The per-skill copies under `skills/*/references/` are **generated**: regenerated on every build and overwritten byte-for-byte. They are still **committed**, because Claude Code and Codex marketplace installs clone the repo and never run a build.
 
-**The rule:** never commit them, never hand-edit them. Editing a copy is a silent no-op — the next `npm run build` discards your change.
+**The rule:** never hand-edit a copy. Editing a copy is a silent no-op — the next `npm run build` discards your change.
 
 **When updating a shared reference:**
 
 1. Edit `_shared/references/<file>.md`
 2. Run `npm run build` to regenerate the skill copies
-3. Commit **only** the canonical file under `_shared/references/`
+3. Commit the canonical file **and** the regenerated copies together
 
-CI runs the sync script and then `git diff --exit-code`, so drift between the canonical copy and what the sync produces fails the build.
-
-> **A fresh clone has empty `skills/*/references/` directories until you run `npm run build`.** This is expected. Every host resolves a `references/` miss gracefully — progressive disclosure just finds no extra file — so the skills still load, only without the deep-dive appendices. Run the build if you are working on the skills themselves.
+CI runs the sync script and then `git diff --exit-code`, so a copy that drifts from the canonical file fails the build.
 
 #### Scripts Guidelines
 

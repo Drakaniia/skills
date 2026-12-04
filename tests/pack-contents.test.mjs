@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
+import { spawnSync, execFileSync } from "node:child_process";
 import { statSync, readFileSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -80,11 +80,26 @@ test("each generated copy is the same size as its canonical source", () => {
   }
 });
 
+test("the generated copies are committed for git-based plugin installs", () => {
+  // Claude Code and Codex marketplace installs clone the repo, not the tarball,
+  // so a copy that is not tracked never reaches those users.
+  const tracked = new Set(
+    execFileSync("git", ["ls-files", "skills"], { cwd: ROOT, encoding: "utf8" })
+      .split("\n")
+      .filter(Boolean),
+  );
+  for (const skill of SYNCED_SKILLS) {
+    for (const ref of SYNCED_REFS) {
+      const path = `skills/${skill}/references/${ref}`;
+      assert.ok(tracked.has(path), `not committed (git installs miss it): ${path}`);
+    }
+  }
+});
+
 test("prepack is what puts them there", () => {
-  // The copies are gitignored, so a checkout has none of them. If prepack were
-  // removed, or skipped the way build.mjs used to skip a missing bash, the pack
-  // above would silently lose all six and the first test would fail. Assert the
-  // hook exists so removing it is a deliberate act, not a tidy-up.
+  // prepack re-syncs before packing, so a tarball built from a stale checkout
+  // still carries current copies. Assert the hook exists so removing it is a
+  // deliberate act, not a tidy-up.
   const pkg = JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8"));
   assert.match(
     pkg.scripts.prepack ?? "",

@@ -11,14 +11,13 @@
 # shared body itself contains "---" separators, and re-running the sync kept
 # appending duplicated content on top of already-synced copies.)
 #
-# The copies are gitignored build output, so a fresh clone has no references/
-# directory at all — the target directory is created as needed.
+# The copies are committed, because Claude Code and Codex marketplace installs
+# clone the repo and never run a build. Commit them alongside any change to the
+# canonical file.
 #
 #   (no args)  Write the copies.
 #   --check    Verify every copy that already exists is byte-identical to the
-#              canonical file, writing only the ones a fresh clone is missing.
-#              Compares bytes on disk rather than diffing the working tree,
-#              because a gitignored artifact cannot be seen by git. Exits 1
+#              canonical file, writing only the ones that are missing. Exits 1
 #              naming any copy that differs.
 
 set -euo pipefail

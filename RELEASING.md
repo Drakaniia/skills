@@ -59,13 +59,12 @@ npm test
 npm run validate
 ```
 
-All three must pass. `npm run build` is required before publishing — the per-skill
-`references/` copies are gitignored build output, so a fresh clone ships without
-them until you build.
+All three must pass. The per-skill `references/` copies are generated but
+committed, so git-based plugin installs get them; CI fails if they drift from
+`_shared/references/`.
 
-This is now enforced for you: `npm run prepack` runs the sync, and npm runs `prepack`
-on every `npm publish` and `npm pack`, so a tarball cannot be built without the
-generated references. A publish on a machine with no bash on `PATH` fails rather than
+`npm run prepack` also runs the sync, and npm runs `prepack` on every
+`npm publish` and `npm pack`, so a tarball always carries current copies. A publish on a machine with no bash on `PATH` fails rather than
 shipping an incomplete package.
 
 ## Write the changelog entry
