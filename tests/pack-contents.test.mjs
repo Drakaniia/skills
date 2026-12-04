@@ -7,10 +7,11 @@ import { fileURLToPath } from "node:url";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 
-// The three skills that get per-skill copies, and the two files they copy.
+// The four skills that get per-skill copies, and the two files they copy.
 // Mirrors _shared/scripts/sync-references.sh.
 const SYNCED_SKILLS = [
   "audit-codebase",
+  "code-design",
   "folder-architecture",
   "implement-folder-architecture",
 ];

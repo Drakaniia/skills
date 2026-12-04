@@ -154,7 +154,7 @@ Select-String -Path package\skills\codebase-health\SKILL.md -Pattern "<what you 
 ```
 
 `npm test` already asserts the generated per-skill `references/` copies shipped
-(six files across three skills), so a release that gets here is covered.
+(eight files across four skills), so a release that gets here is covered.
 
 Finally, install on a second device or agent and restart. Config is loaded once at
 startup — skills, plugins, and `AGENTS.md` edits do not hot-reload.
