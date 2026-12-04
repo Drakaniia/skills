@@ -3,13 +3,6 @@ name: code-design
 description: Use when writing or reviewing functions that are deeply nested, do too many things, have unclear side effects, or are hard to follow linearly. Also when an agent produces code with high cognitive load — nested if-else pyramids, functions mixing validation+business logic+IO, mutable state leaks, or control flow that jumps around. Complements folder-architecture (file/dir level) with function-level design principles.
 license: MIT
 compatibility: OpenCode >= 1.0, Claude Code >= 2.0, Codex CLI, Cursor, Gemini CLI
-allowed-tools:
-  - read
-  - grep
-  - glob
-  - write
-  - edit
-  - bash
 metadata:
   language: language-agnostic
   version: "2.4.0"
