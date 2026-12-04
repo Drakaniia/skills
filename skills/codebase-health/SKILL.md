@@ -2,7 +2,7 @@
 name: codebase-health
 description: Use when starting any session, or when unsure which codebase-health skill applies. Routes to audit-codebase, folder-architecture, code-design, and implement-folder-architecture. Establishes that codebase health is continuous practice, not a one-time audit.
 metadata:
-  version: "2.3.0"
+  version: "2.4.0"
 ---
 
 # Codebase Health
@@ -14,7 +14,7 @@ matches what you are about to do:
 | --- | --- |
 | `audit-codebase` | User says the codebase feels cluttered, disorganized, or hard to navigate |
 | `implement-folder-architecture` | An audit report exists and the fixes need executing |
-| `folder-architecture` | The agent is about to create, move, or modify any file |
+| `folder-architecture` | About to create, move, or modify any file (boundaries, naming, placement) |
 | `code-design` | Reviewing, writing, or refactoring a function |
 
 The loop: **audit → fix → prevent.** Audit finds the problems,

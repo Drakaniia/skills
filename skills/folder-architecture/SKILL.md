@@ -1,6 +1,6 @@
 ---
 name: folder-architecture
-description: Define and enforce best-practice folder architecture whenever creating or modifying files. Use whenever the AI adds or edits code to prevent structural clutter, directory bloat, misplaced files, naming inconsistencies, and deep nesting.
+description: Define and enforce scalable Modular-Slice code organization, semantic folder/file naming conventions, module boundary isolation, and contention-free architecture before every file creation or modification to prevent bottlenecks as codebases grow large.
 license: MIT
 compatibility: OpenCode >= 1.0, Claude Code >= 2.0, Codex CLI, Cursor, Gemini CLI
 allowed-tools:
@@ -13,291 +13,165 @@ allowed-tools:
   - ask_user
 metadata:
   language: language-agnostic
-  version: "2.3.0"
-  tags: folder-architecture, code-organization, file-structure, best-practices, architecture-enforcement
+  version: "2.4.0"
+  tags: folder-architecture, code-organization, modular-architecture, naming-conventions, boundary-enforcement, best-practices
 ---
 
-# Folder Architecture
+# Folder Architecture & Scalable Code Organization
 
-Use this skill to act as a **Structure Guardian** — proactively enforcing clean folder organization and best-practice file placement **before** every file creation or modification. This skill prevents structural decay at the point of change.
+Act as a **Code Organization & Architecture Guardian** — proactively enforcing modular boundaries, unidirectional dependencies, semantic naming, and contention-free placement **before** every file creation or modification so large codebases stay fast to build, test, and navigate.
 
 ## Core Principles
 
-- **Language-agnostic**: Every check applies to any language. Language-specific details are in [references/ORGANIZATION-PATTERNS.md](references/ORGANIZATION-PATTERNS.md).
-- **Prevention over cleanup**: Check structure BEFORE creating or modifying files — not after.
-- **Follow existing conventions**: When the project already has a pattern (even if imperfect), match it for new files. Only proactively restructure when clear rules are violated.
-- **Respect framework defaults**: Don't fight established conventions (Rails MVC, Django apps, Next.js App Router, Go's `internal/`).
-- **Feature-first by default**: Prefer grouping by domain/feature over technical layering. Let the AI choose the best architecture pattern based on project size and complexity.
-- **Project rules win**: The thresholds below are defaults for projects that have no rules of their own. Anything the project already enforces — linter/formatter config (ESLint, Ruff, golangci-lint, Checkstyle, rustfmt…), framework structure, or written conventions (`AGENTS.md`, `CLAUDE.md`, `CONTRIBUTING.md`, ADRs) — takes precedence, and these checks must never contradict it.
-- **Stay in scope**: Apply checks to the files the current task touches. Never move, rename, or split files the user did not ask about; report structural issues instead and let the user decide.
-- **Self-contained**: See [references/ORGANIZATION-PATTERNS.md](references/ORGANIZATION-PATTERNS.md) for language-specific patterns and [references/SPLITTING-GUIDE.md](references/SPLITTING-GUIDE.md) for file-splitting mechanics.
+- **Progressive Modular-Slice by default**: Tiny scripts (<30 files) stay flat; multi-feature apps (30+ files) use independent domain slices (`app/ → features/*/api → shared/`); >500-file repos deepen slices (`api/`, `domain/`, `use-cases/`, `infra/`, `internal/`) or split into workspace packages/crates.
+- **Boundary isolation without barrel explosions**: Separate a slice's thin public surface (`api/` or curated `public.ts` with explicit named exports) from hidden `internal/` code. **Never** create `export *` wildcard barrels or import another slice's `internal/` files.
+- **Unidirectional dependencies**: `app/` → `features/*/api` → `shared/`. Domain core (`domain/`) never imports infrastructure (`infra/`). `shared/` never imports `features/` or `app/`, and holds zero business logic.
+- **Eliminate contention hotspots**: Avoid central merge-conflict magnets (`routes.ts`, `types.ts`, `constants.ts`, `utils/` dumping grounds). Colocate unit tests, schemas, errors, and state inside each slice; extract to `shared/` only at **3+ feature consumers**.
+- **Semantic naming over catch-alls**: Plural folders for collections (`features/`, `components/`, `use-cases/`), singular for bounded contexts/layers (`billing/`, `domain/`, `infra/`), role-suffixed files (`<subject>.<role>.<ext>`), and zero vague names (`utils`, `helpers`, `common`, `manager`, `processor`).
+- **Project & framework rules win**: Explicit project rules (`AGENTS.md`, `CLAUDE.md`, linter configs, `dependency-cruiser`, `eslint-plugin-boundaries`, `import-linter`), framework-mandated trees (Next.js App Router, Rails, Django), and language idioms (Go `internal/`, Rust crates) always take precedence.
+- **Stay in scope**: Enforce on files the current task touches; flag structural debt you encounter without refactoring untouched files unprompted.
+- **Deep references**: See [references/MODULAR-ARCHITECTURE-AND-NAMING.md](references/MODULAR-ARCHITECTURE-AND-NAMING.md) for the full dependency matrix, naming taxonomy, and boundary linter configs; [references/ORGANIZATION-PATTERNS.md](references/ORGANIZATION-PATTERNS.md) for per-language structures; and [references/SPLITTING-GUIDE.md](references/SPLITTING-GUIDE.md) for file-splitting mechanics.
 
 ## When This Skill Activates
 
-This skill activates **every time** the AI adds or edits code:
+Every time the agent adds, moves, or modifies code:
+- Creating a new file or directory
+- Modifying an existing file or adding imports/exports
+- Restructuring or splitting modules
 
-- Creating a new file
-- Modifying an existing file
-- Creating a new directory
-- Adding new imports/exports
-- Restructuring existing code (moving files, renaming)
+## Bottleneck & Hygiene Thresholds (Defaults)
 
-## Thresholds (Defaults)
+These are **advisory heuristics** unless the project configures its own linter/boundary rules (which always win):
 
-These are **heuristics, not hard rules**. None of them blocks a file operation on its own: a 🟡 warning means "tell the user and suggest a fix", never "refuse" or "restructure unprompted".
-
-| #   | Check                        | Default threshold                                 | Severity      | Action                                                                              |
-| --- | ---------------------------- | ------------------------------------------------- | ------------- | ----------------------------------------------------------------------------------- |
-| 1   | **Directory file count**     | >30 files per directory                           | 🟡 Warning    | Suggest a subdirectory; place the new file per the existing pattern meanwhile       |
-| 2   | **File line count (growth)** | File will cross >400 lines after edits            | 🟡 Warning    | Warn and suggest splitting                                                          |
-| 3   | **Nesting depth**            | >4 levels below the source root (see note)        | 🟡 Warning    | Prefer a shallower location when one fits; never fight framework-mandated paths     |
-| 4   | **Root-level source code**   | Source file in project root (see exemptions)      | 🟡 Warning    | Suggest a subdirectory unless the language/tooling expects it at the root           |
-| 5   | **Config-in-source**         | Config files mixed with source code               | 🟢 Suggestion | Suggest `config/` only for app config; tool configs stay where the tool expects     |
-| 6   | **Naming consistency**       | New file doesn't match existing convention        | 🟡 Warning    | Name the new file to match; do not rename existing files unprompted                 |
-| 7   | **Misplaced file**           | File type doesn't match parent directory          | 🟡 Warning    | Suggest the appropriate directory                                                   |
-| 8   | **Dumping ground**           | Adding to `utils/`, `helpers/`, `shared/`         | 🟡 Warning    | Check if feature-local placement is better                                          |
-| 9   | **Barrel file stale**        | An **existing** barrel misses a new public export | 🟢 Suggestion | Update it only if the project already uses barrels there (see Barrel File Policy)   |
-| 10  | **Circular import risk**     | New import may create a cycle                     | 🟢 Suggestion | Check import chain                                                                  |
-
-> **Precedence**: If the project configures any of these limits itself (e.g. ESLint `max-lines`, `max-depth`, `max-params`, Ruff `C901`, a documented max file size), use the project's value and skip the default. Treat these defaults as advisory guidance; they are not suitable as CI gates — use linters for that.
-
-> **Adjusting thresholds**: For small projects (<50 files), use stricter limits (≤15 files/dir, ≤200 lines/file). For large projects (>500 files), relax to ≤50 files/dir, ≤600 lines/file.
-
-> **Nesting depth is measured from the source root**, not the repository root: `src/`, `lib/`, `app/`, `src/main/java/<package-root>/`, a monorepo package's own `src/`, etc. Paths a language or framework dictates are exempt — Java/Kotlin package directories (`com/acme/...`), Next.js/Nuxt/SvelteKit route trees (`app/(group)/[id]/settings/page.tsx`), Rails/Django conventions, Go `internal/` and `cmd/` layouts.
-
-> **Root-level exemptions**: Files that the language or tooling expects at the root are fine there — Go `main.go`/`doc.go` in single-binary or library modules, `setup.py`/`manage.py`/`conftest.py`, `build.rs`, `Rakefile`, `Gemfile`, tool configs (`tsconfig.json`, `eslint.config.js`, `vite.config.ts`, `pyproject.toml`, `Cargo.toml`, …), and single-file scripts in projects that are a single script.
+| # | Check | Default Threshold / Rule | Severity | Action |
+| --- | --- | --- | --- | --- |
+| 1 | **Cross-slice internal leak** | Importing another slice's `internal/`, `domain/`, or `infra/` directly | 🔴 Blocker | Route through the target slice's `api/` or curated `public.ts` (or Go `internal/` / Rust `pub(crate)`) |
+| 2 | **Dependency inversion / cycle** | `shared/` → `features/`, `domain/` → `infra/`, or circular import chain | 🔴 Blocker | Invert via port/interface or move contract to `shared/`/`api/` |
+| 3 | **Wildcard barrel (`export *`)** | Any `index.ts`/`index.js` re-exporting `*` or loading whole subtrees | 🟡 Warning | Replace with explicit named contract in `public.ts`/`api/` or direct file imports |
+| 4 | **Contention hotspot / dumping ground** | Adding to `utils/`, `helpers/`, `shared/`, or central `routes.ts`/`types.ts`/`constants.ts` | 🟡 Warning | Keep inside the slice unless 3+ independent features consume pure technical code |
+| 5 | **Catch-all / vague naming** | Files/folders named `helpers`, `common`, `misc`, `manager`, `processor`, or casing mismatch | 🟡 Warning | Rename to `<subject>.<role>.<ext>` or specific capability name; match dominant casing |
+| 6 | **Directory file count** | >30 files in one directory (≤15 in `shared/` or <50-file repos; ≤50 in >500-file repos) | 🟡 Warning | Suggest splitting into slice layers or capability subdirectories |
+| 7 | **File line count (growth)** | File will cross >400 lines after edit (≤200 in <50-file repos; ≤600 in >500-file repos) | 🟡 Warning | Warn and propose splitting using [SPLITTING-GUIDE.md](references/SPLITTING-GUIDE.md) |
+| 8 | **Nesting depth** | >4 levels below source root (`src/`, `lib/`, `app/`, package root; framework trees exempt) | 🟡 Warning | Prefer a shallower slice path; do not flatten existing trees unprompted |
+| 9 | **Root-level source / config spill** | Source file at repo root (except language entry points/tool configs) or app config in `src/` | 🟡 Warning | Place under `src/` or `config/`; leave tool configs where tools expect them |
+| 10 | **Orphaned unit artifacts** | Unit tests/schemas/errors placed far from their slice when project supports colocation | 🟢 Suggestion | Colocate inside slice (respect mirrored `tests/` or language standard if established) |
 
 ## Workflow: Before Every File Operation
 
-Before the AI creates or modifies any file, run through this **step-by-step checklist** in order:
+Run this checklist in order before creating or editing any file:
 
-### Step 1: Detect Project Convention
+### Step 1: Detect Project Architecture, Boundaries & Conventions
 
-Scan the project to detect:
+1. Check project rules first: `AGENTS.md`, `CLAUDE.md`, `tsconfig.json`, ESLint/Ruff/`dependency-cruiser`/`import-linter` configs.
+2. Inspect 3–5 files in/near the target directory to detect:
+   - **Naming style & suffixes**: casing (`kebab-case`, `snake_case`, `PascalCase`) and role suffixes (`*.service.ts`, `*_repo.py`).
+   - **Architecture pattern**: flat (<30 files), Modular-Slice (`features/`, `modules/`), legacy Layered (`controllers/`, `services/`), or framework-mandated (Next.js `app/`, Django, Rails).
+   - **Boundary mechanism**: `api/`, `public.ts`, Go `internal/`, Rust visibility, or existing barrels (`__init__.py`, `mod.rs`, `index.ts`).
 
-- **Naming convention**: Check nearby files for kebab-case, snake_case, camelCase, PascalCase
-- **Architecture pattern**: Is it feature-first, layered, or mixed?
-- **Framework defaults**: Does the framework prescribe a structure (Rails, Django, Next.js)?
-- **Existing barrel files**: Are there `index.ts`, `__init__.py`, `mod.rs` files?
+#### Step 1a: Confirm Architecture Pattern (`ask_user` checkpoint)
 
-> **Implementation tip**: Read 3-5 existing files from the target directory to detect patterns. If the directory is empty, check sibling directories.
+When structure is **ambiguous** (mixed signals, blank 30+ file repo, or legacy layered project crossing ~50+ files without clear slice conventions), **use `ask_user`** before placing files:
 
-#### Step 1a: Confirm Architecture Pattern (ask_user checkpoint)
-
-If detection is **ambiguous** — mixed signals, blank project, or borderline size (40-60 files, 400-600 files, or unclear business domains) — **MUST use `ask_user` tool** before placing files:
-
-```
+```text
 ask_user(
   question: "Architecture pattern is ambiguous. Which should I enforce?",
   options:
-    a) Feature-Based (Recommended for 50-500 files / clear domains) — e.g., src/users/, src/billing/
-    b) Layered (Recommended for <50 files / simple CRUD) — e.g., src/controllers/, src/services/
-    c) Hybrid (Layered-by-Feature, for >500 files / scaling) — e.g., src/features/users/application/
-    d) Keep existing mixed pattern — don't restructure, just match current placement
+    a) Modular-Slice (Recommended for 30+ files) — features/<domain>/{api,domain,use-cases,infra,internal}/ + shared/
+    b) Monorepo / Workspace Packages (Recommended for >500 files or multi-team) — packages/feature-* with strict package boundaries
+    c) Keep existing Layered structure — match current controllers/services/repositories placement without migrating
+    d) Keep flat (<30 files) — simple src/ files without slice directories yet
 )
 ```
 
-**When to skip `ask_user`:** Pattern is clear (e.g., `src/features/` exists → feature-first; `src/controllers/` + `src/services/` with <30 files → layered; framework mandates structure like Next.js App Router). **When to require `ask_user`:** Transition zone per [_shared/references/ORGANIZATION-PATTERNS.md Glossary & Decision Tree_](../_shared/references/ORGANIZATION-PATTERNS.md) and `Core Concepts` above — never silently auto-migrate between Layered ↔ Feature-Based without user confirmation.
+Skip `ask_user` when the pattern is already clear (e.g., `src/features/` exists, framework mandates layout, or `<30` files). Never auto-migrate a legacy layered codebase without user confirmation.
 
-### Step 2: Check Target Directory Health
+### Step 2: Check Directory Health & Contention Hotspots
 
-Before placing a new file in a directory:
+- [ ] **File count & depth**: Target directory has ≤30 files (≤15 in `shared/`) and ≤4 levels below source root.
+- [ ] **No dumping grounds**: Reject adding to `utils/`, `helpers/`, `shared/`, `common/` unless **3+ features** consume it and it contains **zero business logic**.
+- [ ] **No contention hotspots**: Do not append feature logic, routes, types, or constants to global central files when the slice can own them.
 
-- [ ] **File count check**: Count files in the target directory. If >30 files, **suggest** a subdirectory to the user. Do not reorganize the existing files as part of an unrelated change.
-- [ ] **Nesting depth check**: Is the directory >4 levels below the source root (framework-mandated paths excluded)? If so, prefer a shallower location when an equally good one exists, and mention the depth to the user. Do not flatten existing trees unprompted.
-- [ ] **Dumping ground check**: Is the directory named `utils/`, `helpers/`, `shared/`, `common/`, `misc/`? If so, verify the new file truly belongs there (must be used by 3+ features). Otherwise, suggest a feature-local location.
-- [ ] **Directory theme check**: Does the directory name match the file type? (e.g., don't put a `.py` file in `images/`, don't put a config file in `components/`)
+### Step 3: Verify Slice Placement, Dependency Direction & Colocation
 
-### Step 3: Check File Placement
+- [ ] **Feature proximity**: Place domain code inside its owning slice (`features/<domain>/`) rather than top-level technical folders.
+- [ ] **Unidirectional flow**: Verify the new file will only import downward (`app → features/*/api → shared`, and `use-cases/infra → domain`, never `domain → infra` or `shared → features`).
+- [ ] **Boundary compliance**: Cross-slice imports target only `api/` or curated `public.ts` (never `internal/` or private submodules).
+- [ ] **Colocation**: Place unit tests, validation schemas, slice errors, and local state inside the slice (unless the repo enforces mirrored top-level `tests/` or Java `src/test/java`). Top-level `tests/` holds cross-slice integration/E2E suites.
 
-- [ ] **Root check**: If a new source file would go in the project root, prefer `src/`, `lib/`, or an appropriate subdirectory — unless it is one of the root-level exemptions above (language entry points, tool configs, dependency manifests, CI config, README/LICENSE).
-- [ ] **Config check**: Tool configs (`tsconfig.json`, `.eslintrc`, `pyproject.toml`, `vite.config.ts`, …) stay wherever the tool looks for them — usually the root. Only application/runtime config mixed into source directories is worth flagging.
-- [ ] **Test mirroring**: For test files, ensure the test path mirrors the source path. E.g., `src/features/users/user.service.ts` → `tests/features/users/user.service.test.ts`.
-- [ ] **Feature proximity**: Check if there's an existing feature folder related to the new file. Prefer placing the file within that feature's directory tree.
+### Step 4: Enforce Semantic Folder & File Naming
 
-### Step 4: Check Naming
+- [ ] **Folder grammar**: Plural for collections (`components/`, `hooks/`, `use-cases/`, `adapters/`), singular for bounded contexts and layers (`billing/`, `domain/`, `infra/`, `internal/`, `api/`).
+- [ ] **Role-suffixed filenames**: Match project style or default to `<subject>.<role>.<ext>` (JS/TS) / `<subject>_<role>.<ext>` (Python/Go/Rust), e.g., `invoice.domain.ts`, `create-invoice.use-case.ts`, `invoice.repo.ts`, `invoice.schema.ts`, `invoice.test.ts`; `PascalCase` for UI components and classes (`InvoiceCard.tsx`).
+- [ ] **Zero catch-all names**: Reject `helpers.*`, `utils.*`, `common.*`, `types.*`, `constants.*`, `manager.*`, `processor.*` — name the specific capability (`money-rounding.ts`, `billing.errors.ts`).
 
-- [ ] **Detect convention**: What naming style do nearby files use? (kebab-case, snake_case, camelCase, PascalCase)
-- [ ] **Match convention**: Name the new file using the detected convention
-- [ ] **Component naming**: If the file exports a React/Vue/Svelte component, use PascalCase for the filename (e.g., `UserProfile.tsx`)
-- [ ] **Test naming**: Match the source file naming convention (e.g., `user.service.ts` → `user.service.test.ts` or `test_user_service.py`)
+### Step 5: Verify Import Hygiene, Curated Contracts & Boundary Linters
 
-### Step 5: Check Import Hygiene
+- [ ] **Import ordering**: Follow the project's formatter/linter (Biome, ESLint, Ruff, `gofmt`, `rustfmt`); only if none exists, order `stdlib → third-party → project/slice → relative`.
+- [ ] **Barrel & contract discipline**: Never create a new `index.ts` barrel in JS/TS or write `export *`. Update an existing barrel only if the project requires it; otherwise expose a thin curated `public.ts` / `api/` (or maintain Python `__init__.py` / Rust `mod.rs` / `module.rs` declarations).
+- [ ] **Cycle check**: Trace immediate imports of newly imported modules to prevent A→B→A or slice-to-slice cycles.
+- [ ] **Boundary linter hint (scale >200 files)**: If a large repo lacks automated boundary checks, suggest wiring `dependency-cruiser`, `eslint-plugin-boundaries`, `import-linter`/`tach`, or Go `internal/` / Rust workspace crates (see [MODULAR-ARCHITECTURE-AND-NAMING.md](references/MODULAR-ARCHITECTURE-AND-NAMING.md#6-automated-boundary-linters-recommended-at-200-files)).
 
-- [ ] **Import ordering**: If the project has a formatter or linter that orders imports (Prettier plugins, `eslint-plugin-import`/`simple-import-sort`, Biome, isort, Ruff `I`, gofmt/goimports, rustfmt), follow it and run it — do not hand-order against it. Only without such tooling, use: standard library → third-party → local/project → relative, separated by blank lines. Match the project's existing absolute-vs-relative style rather than switching it.
-- [ ] **Barrel file update**: If the directory **already** has a barrel file (`index.ts`, `__init__.py`, `mod.rs`) that re-exports its siblings, add a re-export for the new public symbol. Never introduce a new barrel in JS/TS unless the project already uses them for that kind of directory (see Barrel File Policy).
-- [ ] **Circular dependency check**: If adding a new import, verify it does not create a direct A→B→A cycle. Trace the immediate import chain of the imported module.
-
-### Step 6: Check for Oversized Files (Modifications)
+### Step 6: Guard File Growth & Deepen Slices Cleanly
 
 When **modifying** an existing file:
+- [ ] **Size check**: Read current line count; if >350 lines and edits push near/past 400 lines, warn and propose splitting per [SPLITTING-GUIDE.md](references/SPLITTING-GUIDE.md).
+- [ ] **Slice deepening**: When a flat slice outgrows ~8–12 files or mixes pure logic with I/O, propose deepening it into `{api, domain, use-cases, infra, components, internal}/` rather than dumping files at the slice root.
 
-- [ ] **Current size check**: Read the file's current line count. If it's already >350 lines and the edit will push it near or over 400, **warn and suggest splitting**.
-- [ ] **Growth tracking**: If the file has grown by 100+ lines since the last change, consider whether the new code belongs in a separate file.
-- [ ] **Split recommendation**: If splitting is needed, use the `audit-codebase` skill to generate a detailed split plan, or follow the language-specific mechanics in [references/SPLITTING-GUIDE.md](references/SPLITTING-GUIDE.md).
+## Reference Blueprint (Modular-Slice Layout)
 
-## Architecture Pattern Reference
-
-When deciding how to organize a project's folders, choose the appropriate pattern:
-
-### 1. Feature-First (Domain-Driven) — Best for medium-to-large projects
-
-```
+```text
 src/
-  ├── users/           (everything related to users)
-  │   ├── handlers/
-  │   ├── models/
-  │   ├── tests/
-  │   └── index.ts
-  ├── billing/         (everything related to billing)
-  │   ├── handlers/
-  │   ├── models/
-  │   ├── tests/
-  │   └── index.ts
-  └── shared/          (truly cross-cutting, 3+ consumers)
-      └── middleware/
+├── app/                              # Composition root, routing, DI wiring
+│   └── router.ts
+├── features/                         # Independent domain slices
+│   ├── billing/
+│   │   ├── api/                      # Public surface (or curated public.ts; NO export *)
+│   │   │   └── billing.contract.ts
+│   │   ├── domain/                   # Pure business logic (zero infra/framework imports)
+│   │   │   ├── invoice.domain.ts
+│   │   │   ├── invoice.domain.test.ts
+│   │   │   ├── invoice.schema.ts
+│   │   │   └── billing.errors.ts
+│   │   ├── use-cases/                # Application orchestration
+│   │   │   └── create-invoice.use-case.ts
+│   │   ├── infra/                    # DB repositories, external APIs
+│   │   │   ├── invoice.repo.ts
+│   │   │   └── stripe.adapter.ts
+│   │   ├── components/               # Slice-local UI
+│   │   │   └── InvoiceSummary.tsx
+│   │   └── internal/                 # Strictly private; forbidden across slices
+│   │       └── tax-rounding.ts
+│   └── identity/
+└── shared/                           # Strict technical kernel (3+ consumers, NO business logic)
+    ├── http/
+    └── ui/
 ```
 
-### 2. Technical Layered — Good for small/simple projects
+## Monorepo & Diagnostic Script
 
-```
-src/
-  ├── controllers/
-  ├── services/
-  ├── repositories/
-  ├── models/
-  └── middleware/
-```
-
-### 3. Hybrid (Layered-by-Feature) — Best for scaling projects
-
-```
-src/
-  └── features/
-      ├── users/
-      │   ├── application/      (DTOs, handlers)
-      │   ├── domain/           (business entities)
-      │   ├── infrastructure/   (database, external APIs)
-      │   └── presentation/     (UI components, controllers)
-      └── billing/
-```
-
-### 4. Ports & Adapters (Hexagonal) — For complex business domains
-
-```
-src/
-  ├── domain/          (pure business logic, no frameworks)
-  ├── application/     (use cases / application services)
-  ├── ports/           (interfaces/contracts)
-  └── adapters/        (implementations: database, web, API)
-```
-
-**Decision guide**: For small projects (<50 files), prefer **technical layered**. For medium projects (50-500 files), prefer **feature-first**. For large/complex projects (>500 files), prefer **hybrid or hexagonal**.
-
-## Monorepo Handling
-
-For monorepos with multiple packages/modules:
-
-- Apply checks **per-package**, not globally
-- Each package is treated as its own project with its own thresholds
-- Check root-level `packages/` or `apps/` directories for bloat (each should contain ≤30 subdirectories)
-- Shared packages (e.g., `@shared/ui`, `common/`) should follow stricter rules: max 15 files per directory
-- Each package should have a consistent architecture pattern (don't mix feature-first and layered across packages)
-
-## Shared / Cross-Cutting Code Policy
-
-The `shared/`, `common/`, or `lib/` directory is permitted but **strictly limited**:
-
-- **Entry requirement**: A function/module must be used by **3+ features** before it qualifies for shared/placement
-- **Size limit**: Shared/ directory must not exceed 30 files total. If exceeded, split into `shared/ui/`, `shared/utils/`, `shared/types/`, etc.
-- **No business logic**: Shared/ is for technical cross-cutting concerns only (formatting, types, HTTP clients, logging). Business logic must remain in feature folders.
-- **Prefer duplication over wrong abstraction**: If only 1-2 features use the code, keep it local. Extract to shared/ only when the 3rd consumer appears.
-
-## Barrel File Policy
-
-**Follow the project. Never create barrel files by default.**
-
-Barrel files behave very differently per language:
-
-- **Rust `mod.rs` / Python `__init__.py`** are part of the module system. Keep them correct whenever you add a module (Rust requires `pub mod`; Python re-exports only if the package already re-exports its submodules).
-- **JS/TS `index.ts`** re-export files are optional and, in large apps, often a liability: they defeat tree-shaking in some bundlers, slow down test runners and dev servers (importing one symbol loads the whole barrel), and are a common source of circular imports. Many large codebases ban them (e.g. via `eslint-plugin-no-barrel-files`) and Next.js ships `optimizePackageImports` to work around them.
-
-| Situation                                                  | Action                                                                  |
-| ---------------------------------------------------------- | ----------------------------------------------------------------------- |
-| Directory already has a barrel that re-exports siblings    | Add the new public export to it                                         |
-| JS/TS directory without a barrel                           | Do **not** create one; consumers import from the module file directly   |
-| Package entry point (`src/index.ts` listed in `exports`)   | Keep it — it is the public API of a library, not an internal barrel     |
-| Project lints against barrels / uses direct imports        | Never add re-exports                                                    |
-| Python package that re-exports via `__init__.py`           | Add `from .new_module import ExportedSymbol` (and `__all__` if used)    |
-| Rust                                                       | Add `pub mod new_module;` (re-export with `pub use` only if the parent already does) |
-| Go                                                         | N/A — same package is auto-visible                                      |
-
-## Language-Specific Patterns
-
-For language-specific folder conventions, naming styles, and module mechanics, see:
-
-- [ORGANIZATION-PATTERNS.md](references/ORGANIZATION-PATTERNS.md) — How to organize code per language (Python, JS/TS, Go, Rust, Java, C#, Ruby, PHP)
-- [SPLITTING-GUIDE.md](references/SPLITTING-GUIDE.md) — How to split oversized files per language (import changes, module boundaries, before/after examples)
+- **Monorepos**: Enforce checks per package/crate, keep `packages/` / `apps/` ≤30 subdirectories, keep `shared/` packages ≤15 files/dir, and enforce cross-package boundaries via package `exports` or workspace tags.
+- **Diagnostic check**: Run [scripts/check-directory-health.sh](scripts/check-directory-health.sh) on a target directory to detect per-directory bloat, true relative depth, dumping grounds, contention-hotspot filenames, wildcard `export *` barrels, cross-slice `internal/` imports, and mixed naming styles.
 
 ## Edge Cases
 
-| Situation                             | Handling                                                                                          |
-| ------------------------------------- | ------------------------------------------------------------------------------------------------- |
-| **Empty project**                     | Create a standard structure: `src/` or `lib/` based on language                                   |
-| **No clear convention**               | Default to kebab-case for JS/TS, snake_case for Python/Rust/Go, PascalCase for components/classes |
-| **Generated code**                    | Skip checks for files in `generated/`, `dist/`, `build/` — they follow their own rules            |
-| **Third-party/vendor**                | Skip checks for `node_modules/`, `vendor/`, `.venv/`                                              |
-| **Hidden files**                      | Skip `.`-prefixed files except config files                                                       |
-| **Symlinks**                          | Follow symlinks but avoid creating new ones                                                       |
-| **Test-only project**                 | If the project is exclusively tests, use the test framework's convention (`__tests__/`, `spec/`)  |
-| **User explicitly requests location** | If the user says "put it in [path]", follow their instruction but flag any structural issues      |
+| Situation | Handling |
+| --- | --- |
+| **Tiny project (<30 files)** | Keep flat inside `src/`; apply naming & zero-catch-all rules without empty slice folders |
+| **Framework-mandated layout** | Keep Next.js `app/`, Django apps, Rails MVC, Go `internal/`/`cmd/` roots; apply Modular-Slice inside/alongside them |
+| **Generated / vendor / hidden** | Skip `generated/`, `dist/`, `build/`, `node_modules/`, `vendor/`, `.venv/`, and non-config `.`-files |
+| **User specifies exact path** | Follow the user's explicit path, but warn if it breaks boundaries, naming, or creates a hotspot |
 
-## Interaction with audit-codebase Skill
+## Interaction with Companion Skills
 
-This skill (folder-architecture) and audit-codebase are complementary:
-
-| Aspect          | folder-architecture (this)             | audit-codebase                |
-| --------------- | -------------------------------------- | ----------------------------- |
-| **When**        | Before/during file operations          | After-the-fact review         |
-| **Purpose**     | Prevent clutter proactively            | Detect existing issues        |
-| **Scope**       | Single file/directory at a time        | Full codebase scan            |
-| **Action**      | Place correctly, warn, split if needed | Generate report with fix plan |
-| **Split depth** | Basic split warning + context          | Full split plan with diagrams |
-
-**When to use audit-codebase**: If during development you notice pervasive structural issues (multiple oversized files, many bloated directories, inconsistent patterns), switch to `audit-codebase` for a comprehensive review.
-
-### code-design
-
-This skill (`folder-architecture`) handles **where** files go. The `code-design` skill handles **how code is written inside those files** — it's the function-level counterpart:
-
-| Aspect     | folder-architecture (this)             | code-design                        |
-| ---------- | -------------------------------------- | ---------------------------------- |
-| **Scope**  | File/directory placement               | Function-level code design         |
-| **Checks** | Dir count, nesting depth, naming, etc. | Pure functions, SRP, guard clauses |
-| **When**   | Before creating/modifying files        | Before/during writing functions    |
-| **Action** | Place correctly or warn                | Refactor impure/nested/mixed code  |
-
-**When to use code-design**: After placing a file with this skill, use `code-design` to ensure every function inside that file follows clean design principles — guard clauses, single responsibility, side-effect management, and top-to-bottom readability.
+- **`audit-codebase`**: Full-repo scan for structural debt, coupling hotspots, and refactoring plans; use when pervasive decay already exists.
+- **`implement-folder-architecture`**: Executes multi-phase migrations from an audit report safely with incremental build/test checks.
+- **`code-design`**: Enforces clean function-level design (pure core, SRP, guard clauses) *inside* the files this skill places.
 
 ## Execution Checklist
 
-Before creating or modifying any file, verify every applicable item:
-
-### Pre-File Creation
-
-- [ ] **Step 1**: Detected project convention (naming, architecture pattern)
-- [ ] **Step 0**: Checked for project-defined rules (linter config, `AGENTS.md`/`CLAUDE.md`, framework structure) — they override the defaults here
-- [ ] **Step 2**: Target directory health checked (file count, depth below source root); any concern reported, not auto-fixed
-- [ ] **Step 2**: Not adding to a dumping ground (utils/shared verified)
-- [ ] **Step 3**: New source file is not in the project root (unless a root-level exemption)
-- [ ] **Step 3**: Tool configs left where their tool expects them
-- [ ] **Step 3**: Tests mirror source structure
-- [ ] **Step 4**: File naming matches project convention
-- [ ] **Step 5**: Imports ordered by the project's formatter/linter (or the fallback order if none)
-- [ ] **Step 5**: Existing barrel file updated (no new JS/TS barrels created)
-- [ ] **Step 5**: No circular import created
-
-### Pre-File Modification
-
-- [ ] **Step 6**: Existing file is not near the 400-line threshold
-- [ ] **Steps 1-5**: All applicable creation checks re-verified if adding new exports
+- [ ] **Rules & context**: Checked project configs/linters (`AGENTS.md`, ESLint, `dependency-cruiser`, `import-linter`) — project rules override defaults
+- [ ] **Architecture**: Confirmed pattern (or asked via `ask_user` if ambiguous) and verified unidirectional flow (`app → features/*/api → shared`, no `domain → infra`)
+- [ ] **Isolation & hotspots**: No cross-slice `internal/` import, no `export *` wildcard barrel, no unapproved `utils/`/`shared/` or central `routes.ts`/`types.ts`/`constants.ts` hotspot
+- [ ] **Placement & colocation**: Placed in owning slice with colocated unit test/schema/errors (unless repo mandates mirrored `tests/`)
+- [ ] **Semantic naming**: Plural collections, singular contexts/layers, `<subject>.<role>.<ext>` (or `PascalCase` UI), zero catch-all names (`manager`, `processor`, `helpers`)
+- [ ] **Hygiene & size**: Target dir ≤30 files, depth ≤4 below source root, modified file ≤400 lines, no circular imports introduced

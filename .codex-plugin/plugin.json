@@ -1,6 +1,6 @@
 {
   "name": "codebase-health",
-  "version": "2.3.0",
+  "version": "2.4.0",
   "description": "Language-agnostic agent skills for keeping codebases healthy.",
   "skills": "./skills/",
   "hooks": "./hooks/hooks.json",

@@ -12,7 +12,7 @@ allowed-tools:
   - bash
 metadata:
   language: language-agnostic
-  version: "2.3.0"
+  version: "2.4.0"
   tags: folder-architecture, code-organization, file-structure, refactoring, migration, code-migration, structural-refactor
 ---
 
@@ -167,9 +167,9 @@ Read the file and identify modular sections. Look for:
 | Condition             | Recommendation                             |
 | --------------------- | ------------------------------------------ |
 | 1-2 extracted modules | Same directory, flat files                 |
-| 3+ extracted modules  | Subdirectory (barrel only if the project uses them) |
+| 3+ extracted modules  | Subdirectory with curated `api/` or `public.ts` (barrel only if the project uses them; never `export *`) |
 | Clear domain boundary | Subdirectory even with 2 files             |
-| Cross-cutting utility | Extract to `utils/` or `shared/` directory |
+| Cross-cutting utility | Keep slice-local until 3+ consumers; then move pure technical helper to `shared/` |
 
 **Step 3: Apply language-specific splitting mechanics**
 
@@ -296,11 +296,11 @@ Move files in small batches (3-5 files at a time), updating imports after each b
 
 If — and only if — the project already uses barrels for comparable directories, create one for each new subdirectory with 3+ public modules. Otherwise, have consumers import the module files directly:
 
-| Language | Barrel file   | Example content                                           |
-| -------- | ------------- | --------------------------------------------------------- |
-| Python   | `__init__.py` | `from .validation import validate_order`                  |
-| JS/TS    | `index.ts`    | `export { validateOrder } from './validation'`            |
-| Rust     | `mod.rs`      | `pub mod validation; pub use validation::validate_order;` |
+| Language | Public entry point | Example content                                           |
+| -------- | ------------------ | --------------------------------------------------------- |
+| Python   | `__init__.py`      | `from .validation import validate_order`                  |
+| JS/TS    | `public.ts` / `api/` (or existing `index.ts`) | `export { validateOrder } from './validation'` (never `export *`) |
+| Rust     | `mod.rs` / `<mod>.rs` | `pub mod validation; pub use validation::validate_order;` |
 
 **Step 5: Update parent barrel**
 
@@ -567,8 +567,9 @@ After completing all tasks in a phase:
 - [ ] Project builds without errors
 - [ ] All tests pass
 - [ ] No lint/type errors
-- [ ] No circular imports introduced
-- [ ] All barrel files are up to date
+- [ ] No circular imports introduced and no cross-slice `internal/` leaks
+- [ ] Boundary linter / type-check passes (if project exceeds ~200 files, recommend `dependency-cruiser`, `eslint-plugin-boundaries`, or `import-linter` if absent)
+- [ ] All public entry points / barrel files are up to date (zero `export *` wildcard barrels)
 - [ ] Public API surface is preserved (consumers unchanged)
 - [ ] No misplaced source files remain in the project root (language/tooling entry points like `main.go`, `manage.py`, tool configs are fine)
 - [ ] No empty directories remain

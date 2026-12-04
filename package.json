@@ -1,6 +1,6 @@
 {
   "name": "@qwenzy/codebase-health",
-  "version": "2.3.0",
+  "version": "2.4.0",
   "description": "Language-agnostic agent skills for keeping codebases healthy — audit structure, execute refactoring, prevent decay, and enforce clean code design.",
   "keywords": [
     "agent-skills",
@@ -45,6 +45,6 @@
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/Drakaniia/codebase-health.git"
+    "url": "git+https://github.com/Drakaniia/skills.git"
   }
 }

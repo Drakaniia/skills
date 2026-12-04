@@ -11,13 +11,19 @@ from the repo root on Windows PowerShell unless noted.
 | **Local**                    | `npm publish` from your machine | no                   | Trusted publishing is not configured yet      |
 
 **The tag pipeline fails with `ENEEDAUTH` until trusted publishing is set up.**
-That is expected, not a bug you introduced. To enable it, once, on
-[npmjs.com](https://www.npmjs.com/package/@qwenzy/codebase-health/access) →
-package → **Trusted Publishers** → add:
+That is expected, not a bug you introduced. To enable it, once: sign in to
+npmjs.com as `qwenzy` (2FA required), open the
+[package page](https://www.npmjs.com/package/@qwenzy/codebase-health) →
+**Settings** tab → **Trusted Publisher** section → **Add trusted publisher** →
+**GitHub Actions**, and fill in:
 
-- Repository: `Drakaniia/skills`
-- Workflow filename: `release.yml`
-- Environment: leave blank (the workflow declares no `environment`)
+- Organization or user: `Drakaniia`
+- Repository: `skills`
+- Workflow filename: `release.yml` (filename only — no path)
+- Environment name: leave blank (the workflow declares no `environment`)
+- Allowed actions: enable **npm publish** (direct publish). Publishers added
+  after 2026-09-03 default to `npm stage publish` only, and this workflow runs
+  `npm publish --provenance` — without that option it fails again.
 
 After that, tagging is all you need. Until then, publish locally and skip the tag
 (triggering the tag would only produce a red build).
@@ -160,10 +166,10 @@ startup — skills, plugins, and `AGENTS.md` edits do not hot-reload.
 #   "plugins": ["@qwenzy/codebase-health"] in opencode.json (V2, 2.0.4+)
 
 # Claude Code
-#   /plugin marketplace add Drakaniia/codebase-health
+#   /plugin marketplace add Drakaniia/skills
 
 # Codex
-#   codex plugin marketplace add Drakaniia/codebase-health
+#   codex plugin marketplace add Drakaniia/skills
 ```
 
 Users who want the skills without the session bootstrap disable it with

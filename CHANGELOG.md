@@ -1,6 +1,22 @@
 # Changelog
 
-## [Unreleased]
+## [2.4.0] — 2026-12-04
+
+Upgraded `folder-architecture` and the shared patterns into a Modular-Slice code organization, boundary isolation, and semantic naming system for large codebases.
+
+### Added
+
+- **Modular-Slice architecture & naming reference** (`skills/folder-architecture/references/MODULAR-ARCHITECTURE-AND-NAMING.md`) with unidirectional dependency matrix, public vs `internal/` isolation, contention-hotspot elimination, semantic `<subject>.<role>.<ext>` naming, and boundary-linter configs.
+- **Directory health tests** (`tests/directory-health.test.mjs`) covering clean slices, `export *` wildcard barrels, cross-slice `internal/` leaks, and catch-all filenames.
+
+### Changed
+
+- **`folder-architecture`, `_shared/references/ORGANIZATION-PATTERNS.md`, `audit-codebase`, `implement-folder-architecture`, `codebase-health`, and `readme.md`** aligned on Modular-Slice boundaries, zero `export *` barrels, slice colocation, and semantic naming.
+
+### Fixed
+
+- **Restored the `npx skills add Drakaniia/skills` install path** in the readme (all skills, `--skill`, `-g`, `--list`), with a note that it installs the skill directories only — no session-start hook, no generated shared references.
+- **Repository URLs point at `Drakaniia/skills` again.** The rename to `Drakaniia/codebase-health` recorded in 2.0.0 never happened, so the marketplace install commands, the OpenCode install link, `package.json` `repository`, the Claude manifest, and the contributing/release docs all referenced a repo that does not exist. The npm package name (`@qwenzy/codebase-health`) and plugin name (`codebase-health`) are unchanged.
 
 ## [2.3.0] — 2026-11-07
 
@@ -86,7 +102,7 @@ First release as an installable plugin. Packaging, distribution, and discovery �
 
 ### Changed
 
-- **Repository renamed `Drakaniia/skills` → `Drakaniia/codebase-health`.** GitHub sets a permanent redirect, so existing clone URLs and `npx skills add Drakaniia/skills` keep resolving. **No npm shim package** — the old package was `private: true` and never published, so there are no npm consumers to strand.
+- **Repository renamed `Drakaniia/skills` → `Drakaniia/codebase-health`.** GitHub sets a permanent redirect, so existing clone URLs and `npx skills add Drakaniia/skills` keep resolving. **No npm shim package** — the old package was `private: true` and never published, so there are no npm consumers to strand. _(Correction: the rename was never carried out; the repository is still `Drakaniia/skills`. See [Unreleased].)_
 - **License changed Apache-2.0 → MIT**, in `LICENSE` and in the `license` field of all four existing skills and every manifest.
 - **Shared references are now build-time generated.** `_shared/references/` is the only canonical copy; the six per-skill copies are gitignored build output. This removes the drift class that broke sync twice in the log (`d8e5f9a` duplicated opening section, `57cb3c3` BOM artifact). Trade-off: a fresh `git clone` has empty `skills/*/references/` until `npm run build` runs. Every host resolves a reference miss gracefully — progressive disclosure just finds no extra file — so it degrades rather than breaks.
 - **Install is now per-host plugin installation** — `/plugin marketplace add Drakaniia/codebase-health` for Claude Code, `codex plugin marketplace add` for Codex, or `"@qwenzy/codebase-health"` in the `plugin` array of `opencode.json` for OpenCode. Manual directory copying still works for any spec-compliant agent.
@@ -107,7 +123,7 @@ First release as an installable plugin. Packaging, distribution, and discovery �
 ### Breaking Changes
 
 - **License is now MIT.** Apache-2.0 is not offered alongside it; downstream consumers relying on Apache-2.0 grantor clauses must review.
-- **The repository moved.** Anything hardcoding `github.com/Drakaniia/skills` as a git remote still works via the GitHub redirect, but URLs in docs, badges, and CI references should be updated to `github.com/Drakaniia/codebase-health`.
+- **The repository moved.** Anything hardcoding `github.com/Drakaniia/skills` as a git remote still works via the GitHub redirect, but URLs in docs, badges, and CI references should be updated to `github.com/Drakaniia/codebase-health`. _(Correction: the move never happened — keep using `github.com/Drakaniia/skills`.)_
 - **`commands/*.md` no longer exist.** If you invoked `/audit-codebase` or the other three as commands, the equivalent is now the namespaced skill — `/codebase-health:audit-codebase`.
 - **`skills/*/references/` is no longer committed.** Anyone cloning the repo and expecting the reference appendices to be present must run `npm run build` first.
 - **Node >= 18 is now a real runtime requirement**, because the plugin ships an executable session-start hook. It is not a dependency of the skills themselves.

@@ -9,17 +9,38 @@ Agent skills are reusable instructions that coding agents (Claude Code, Codex, O
 
 ## Quick Install
 
+### Any agent — `npx skills`
+
+```bash
+# Install all five skills
+npx skills add Drakaniia/skills
+
+# Install specific skills
+npx skills add Drakaniia/skills --skill folder-architecture
+npx skills add Drakaniia/skills --skill audit-codebase
+
+# Install globally instead of project-local
+npx skills add Drakaniia/skills -g
+
+# See what's available without installing
+npx skills add Drakaniia/skills --list
+```
+
+This uses the [skills CLI](https://github.com/vercel-labs/skills) by Vercel Labs, which installs agent skills into OpenCode, Claude Code, Codex, Cursor, and many other agents. Requires [Node.js](https://nodejs.org) for `npx`.
+
+The skills CLI copies the `SKILL.md` directories only. It does not register the session-start hook, and the shared `ORGANIZATION-PATTERNS.md` / `SPLITTING-GUIDE.md` references are build output that is not committed, so they are absent from an `npx skills` install. Use a plugin install below to get both.
+
 ### Claude Code
 
 ```text
-/plugin marketplace add Drakaniia/codebase-health
+/plugin marketplace add Drakaniia/skills
 /plugin install codebase-health@codebase-health
 ```
 
 ### Codex
 
 ```bash
-codex plugin marketplace add Drakaniia/codebase-health
+codex plugin marketplace add Drakaniia/skills
 codex plugin add codebase-health@codebase-health
 ```
 
@@ -31,7 +52,7 @@ if you already use it in another harness.
 Tell OpenCode:
 
 ```text
-Fetch and follow instructions from https://raw.githubusercontent.com/Drakaniia/codebase-health/refs/heads/main/.opencode/INSTALL.md
+Fetch and follow instructions from https://raw.githubusercontent.com/Drakaniia/skills/refs/heads/main/.opencode/INSTALL.md
 ```
 
 Detailed docs: [docs/README.opencode.md](./docs/README.opencode.md)
@@ -80,9 +101,9 @@ Prefer npm? The package is public, so `npm view @qwenzy/codebase-health` and
 `npm pack @qwenzy/codebase-health@latest` both work for inspection — installing
 it that way still does not register the plugin without the `plugin` entry.
 
-All three install the same five skills. The session-start hook is registered for Claude Code and Codex, which read the shared `hooks/hooks.json`.
+Every install path above installs the same five skills. The session-start hook is registered for Claude Code and Codex, which read the shared `hooks/hooks.json`.
 
-> **Migrating from `Drakaniia/skills`?** This repo was renamed to `Drakaniia/codebase-health`. GitHub keeps a permanent redirect from the old path, so `npx skills add Drakaniia/skills` and any existing clone URLs still resolve — nothing to do. There is no npm shim to worry about: the old package name was `private: true` and was never published. To move to the plugin, install it as above and remove the old skill directories.
+> **Moving from `npx skills` to a plugin?** Install the plugin as above and remove the skill directories the skills CLI created, so the agent does not load each skill twice.
 
 ## The Five Skills
 
@@ -90,7 +111,7 @@ All three install the same five skills. The session-start hook is registered for
 | ---------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
 | **[audit-codebase](./skills/audit-codebase/)**                               | Scans any repo (language-agnostic) and flags structural issues: folder bloat, oversized files (>400 lines), deep nesting (>4 levels), naming inconsistencies, orphaned files, doc sprawl, and empty directories. Generates a structured markdown report with before/after diagrams. | On demand — when a codebase feels cluttered, disorganized, or hard to navigate.                  |
 | **[implement-folder-architecture](./skills/implement-folder-architecture/)** | Executes the structural fixes from an audit report — moves files, splits directories, updates imports, barrel files, and verifies builds incrementally after each phase.                                                                                                            | After `audit-codebase` generates a report, or when a systematic folder reorganization is needed. |
-| **[folder-architecture](./skills/folder-architecture/)**                     | Enforces clean folder organization and best-practice file placement _before_ every file creation or modification. Checks file counts, nesting depth, naming conventions, dumping grounds (utils/), barrel file freshness, and import hygiene.                                       | Every time the agent adds or edits code — proactive prevention.                                  |
+| **[folder-architecture](./skills/folder-architecture/)**                     | Enforces scalable Modular-Slice code organization, semantic folder/file naming (`<subject>.<role>.<ext>`), module boundary isolation (`api/` vs `internal/`, zero `export *` barrels), and contention-hotspot elimination _before_ every file creation or modification. | Every time the agent adds or edits code — proactive prevention. |
 | **[code-design](./skills/code-design/)**                                     | Enforces clean function-level design inside files — pure functions, single responsibility, guard clauses, imperative shell pattern, side-effect management, and top-to-bottom readability. Includes a 5-step review checklist and 7 red flags.                                      | During code review, function creation, or when refactoring oversized functions.                  |
 | **[codebase-health](./skills/codebase-health/)**                             | A thin router. It does not do any work itself — it maps the current situation to the right skill above, and is what the session-start hook injects so the routing table is already in context.                                                                                      | At session start, and whenever it is unclear which of the four skills applies.                   |
 
@@ -106,7 +127,7 @@ The four working skills approach the problem from opposite ends:
 
 2. **implement-folder-architecture** executes the structural fixes from the audit report — moving files, splitting directories, updating imports, and verifying builds incrementally.
 
-3. **folder-architecture** runs _before_ every file operation — creating, modifying, or moving files. It checks thresholds (file counts, nesting depth, naming consistency) and steers the agent to place things correctly, keeping decay from accumulating.
+3. **folder-architecture** runs _before_ every file operation — creating, modifying, or moving files. It enforces Modular-Slice boundaries (`app → features/*/api → shared`), semantic naming, slice colocation, and zero wildcard barrels or contention hotspots so large codebases stay fast and decoupled.
 
 4. **code-design** enforces clean function-level design _inside_ files — pure functions, single responsibility, guard clauses, side-effect management, and top-to-bottom readability. It runs during code review and function creation.
 

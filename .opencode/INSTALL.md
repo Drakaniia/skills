@@ -113,5 +113,5 @@ npm install @qwenzy/codebase-health --prefix "$HOME\.config\opencode"
 
 ## Getting Help
 
-- Report issues: https://github.com/Drakaniia/codebase-health/issues
-- Full documentation: https://github.com/Drakaniia/codebase-health/blob/main/docs/README.opencode.md
+- Report issues: https://github.com/Drakaniia/skills/issues
+- Full documentation: https://github.com/Drakaniia/skills/blob/main/docs/README.opencode.md

@@ -12,7 +12,7 @@ allowed-tools:
   - look_at
 metadata:
   language: language-agnostic
-  version: "2.3.0"
+  version: "2.4.0"
   tags: codebase-audit, codebase-health, structural-analysis, refactoring, code-quality
 ---
 
@@ -86,10 +86,11 @@ All thresholds are defaults. The AI may adjust thresholds based on project size 
 | 1   | **Folder file count**        | >30 files per directory                                                                         | 🔴 Warning    |
 | 2   | **File line count**          | >400 lines per file                                                                             | 🔴 Warning    |
 | 3   | **Nesting depth**            | >4 levels of directory nesting                                                                  | 🔴 Warning    |
-| 4   | **Naming conventions**       | Multiple casing styles at same level; unclear/abbreviated names                                 | 🟢 Suggestion |
+| 4   | **Naming conventions**       | Multiple casing styles at same level; catch-all names (`utils`, `helpers`, `manager`, `processor`, `types`, `constants`) | 🟢 Suggestion |
 | 5   | **Orphaned/misplaced files** | Files whose purpose doesn't match parent directory; files in root that belong in subdirectories | 🔴 Warning    |
 | 6   | **Doc sprawl**               | >5 `.md` files not following a doc structure                                                    | 🟢 Suggestion |
 | 7   | **Empty/dead directories**   | Empty directories; directories with only a single subdirectory                                  | 🟢 Suggestion |
+| 8   | **Boundary & barrel leaks**  | Cross-slice `internal/` imports, `shared/` → `features/` cycles, `export *` wildcard barrels, or central contention hotspots (`routes.ts`, `types.ts`) | 🔴 Warning    |
 
 > For details on checking `references/`, `scripts/`, and `assets/` directories, see [references/REFERENCE.md](references/REFERENCE.md). For language-specific organization patterns, see [references/ORGANIZATION-PATTERNS.md](references/ORGANIZATION-PATTERNS.md).
 
@@ -120,10 +121,10 @@ The skill operates on three levels simultaneously.
 
 ### Level 3: Language-Aware Heuristics (generic patterns)
 
-- Import/require/include statements to infer module dependencies (pattern matching, not parsing)
-- Test files by naming patterns (`*_test.*`, `*.spec.*`, `test_*.*`)
+- Import/require/include statements to infer module dependencies, cross-slice `internal/` leaks, and `export *` wildcard barrels (pattern matching, not parsing)
+- Test files by naming patterns (`*_test.*`, `*.spec.*`, `test_*.*`, slice-colocated or mirrored)
 - Configuration files by common names (`package.json`, `Cargo.toml`, `Makefile`, `Dockerfile`, etc.)
-- Entry points (`main.*`, `index.*`, `app.*`, `cli.*`)
+- Entry points (`main.*`, `index.*`, `public.*`, `app.*`, `cli.*`)
 
 ## Report Format
 
@@ -310,6 +311,7 @@ Before finishing the audit, verify every item below is complete:
 - [ ] **Metric 5** — Checked orphaned/misplaced files
 - [ ] **Metric 6** — Checked doc sprawl (>5 scattered `.md` files flagged)
 - [ ] **Metric 7** — Checked empty/dead directories
+- [ ] **Metric 8** — Checked boundary & barrel leaks (cross-slice `internal/`, `export *` barrels, central contention hotspots)
 - [ ] Generated ASCII tree diagrams for folder-level issues (Metric 1)
 - [ ] Used Mermaid `flowchart`/`graph` for file-level diagrams where helpful
 - [ ] Organized issues into refactoring phases (Quick Cleanup → File → Structural)

@@ -1,4 +1,4 @@
-# Contributing to Drakaniia/codebase-health
+# Contributing to Drakaniia/skills
 
 Thanks for your interest in improving these skills! This repo follows the [Agent Skills open standard](https://openagentskills.dev).
 
@@ -82,8 +82,8 @@ Be respectful, constructive, and inclusive. This is a small open-source project 
 ## Development Setup
 
 ```bash
-git clone https://github.com/Drakaniia/codebase-health.git
-cd codebase-health
+git clone https://github.com/Drakaniia/skills.git
+cd skills
 
 npm install
 npm run build      # generate skills/*/references/ from _shared/references/

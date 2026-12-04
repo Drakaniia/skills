@@ -1,16 +1,17 @@
 ## Core Concepts — Glossary & Enforcement
 
-These 5 terms are the textbook principles behind every threshold and pattern below. Each maps to a concrete enforcement in the skills:
+These core principles address both file hygiene and large-codebase engineering bottlenecks (coupling, merge contention, and build/test blast radius):
 
-| Concept                                   | Definition                                                                                                                                                                                                                                            | Enforced By                                                                                 | Threshold / Check                                                                                                                                                      |
-| ----------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Separation of Concerns (SoC)**          | Splitting a program into distinct sections so each addresses a separate piece of information or goal. At folder level: business logic, presentation, data access in distinct areas. At function level: pure logic vs imperative shell (I/O at edges). | `folder-architecture` + `code-design`                                                       | `>400 lines` = mixed concerns (flagged); `shared/` must not contain business logic; `code-design` Imperative Shell pattern                                             |
-| **Single Responsibility Principle (SRP)** | A file, class, or module should have only one reason to change (the "S" in SOLID). At function level: one sentence without "and"/"then".                                                                                                              | `code-design` (function-level), `audit-codebase` + `folder-architecture` (file-level proxy) | Function `>30 lines` or `>2 indent` or `"and" in description` → split; File `>400 lines` with distinct comment-header sections → extract modules                       |
-| **Modularity**                            | Dividing a system into smaller, self-contained pieces (modules) that can be combined or swapped out.                                                                                                                                                  | All 4 skills via `SPLITTING-GUIDE.md` + barrel files                                        | `>30 files/dir` → split by domain; `1-2 extracted modules` = flat files, `3+` = subdirectory + `index.ts/__init__.py/mod.rs` barrel                                    |
-| **Layered Architecture**                  | Grouping files by what they do _technically_ (e.g., `controllers/`, `services/`, `repositories/`, `models/`).                                                                                                                                         | `folder-architecture` Architecture Pattern Reference #2                                     | Recommended for **small projects <50 files**; flagged if layered dir exceeds `30 files`                                                                                |
-| **Feature-Based Architecture**            | Grouping files by what they do _for the user_ — all files for a single feature (e.g., `users/`, `checkout`, `billing`) in one folder.                                                                                                                 | `folder-architecture` Architecture Pattern Reference #1                                     | Recommended for **medium 50-500 files** and **monorepos**; enforced via `Feature proximity` + `Dumping ground` checks (`utils/` → feature-local unless `3+ consumers`) |
+| Concept | Definition | Enforced By | Threshold / Check |
+| --- | --- | --- | --- |
+| **Separation of Concerns (SoC)** | Splitting a program so domain logic, presentation, and infrastructure live in distinct areas. At folder level: `domain/`, `use-cases/`, `infra/`, `ui/`. At function level: pure core vs imperative shell (I/O at edges). | `folder-architecture` + `code-design` | `>400 lines` = mixed concerns; `shared/` must hold zero business logic; `domain/` must not import `infra/` |
+| **Single Responsibility Principle (SRP)** | A file, class, or module should have one reason to change. At file level: one clear domain subject and architectural role (`invoice.service.ts`). | `code-design` (function-level), `audit-codebase` + `folder-architecture` (file-level) | Function `>30 lines` or `>2 indent`; file `>400 lines` → split; reject catch-all names (`manager`, `processor`, `utils`) |
+| **Modular-Slice Architecture** | Organizing code into independent domain slices (`features/<domain>/`) under a unidirectional hierarchy: `app/` → `features/*/api` → `shared/`. Replaces flat layered trees as soon as multiple domains exist. | `folder-architecture`, `audit-codebase`, `implement-folder-architecture` | Progressive scaling: `<30` files flat; `30+` files lightweight slices; `>500` files deep slices or monorepo packages |
+| **Boundary Isolation** | Separating a slice's thin public contract (`api/` or curated `public.ts` with explicit named exports) from hidden `internal/` implementation, with zero `export *` wildcard barrels. | `folder-architecture`, `audit-codebase`, boundary linters | Cross-slice imports into `internal/` forbidden; `export *` wildcard barrels banned; native visibility enforced (Go `internal/`, Rust `pub(crate)`) |
+| **Contention-Hotspot Elimination** | Removing central files every PR modifies (`routes.ts`, `types.ts`, `constants.ts`, `utils/` dumping grounds) by colocating unit tests, schemas, errors, and state inside each slice. | `folder-architecture`, `audit-codebase` | `shared/` requires `3+` features and `≤30` files; reject central catch-all registries; prefer slice colocation |
+| **Semantic Naming** | Folders use plural for collections (`features/`, `components/`, `use-cases/`) and singular for bounded contexts/layers (`billing/`, `domain/`, `infra/`). Files encode subject + role (`<subject>.<role>.<ext>`). | `folder-architecture`, `audit-codebase` | Match dominant casing + role suffix; ban vague names (`utils`, `helpers`, `common`, `misc`, `types`, `constants`, `manager`) |
 
-> **How they connect:** `SoC` is the goal → `SRP` is the file/function test for SoC → `Modularity` is the structural outcome (barrels, split mechanics) → `Layered` vs `Feature-Based` is the pattern choice for organizing those modules. See decision tree at bottom of this file and `SPLITTING-GUIDE.md` for mechanics.
+> **How they connect:** `SoC` + `SRP` define what belongs together → `Modular-Slice Architecture` + `Boundary Isolation` keep coupling unidirectional and blast radius small → `Contention-Hotspot Elimination` + `Semantic Naming` keep teams moving in parallel without merge conflicts. See [SPLITTING-GUIDE.md](SPLITTING-GUIDE.md) for file-splitting mechanics.
 
 ---
 
@@ -18,12 +19,12 @@ These 5 terms are the textbook principles behind every threshold and pattern bel
 
 These principles apply regardless of stack:
 
-1. **Root is for metadata only** — README.md, LICENSE, CI config, dependency manifests
-2. **Separation of concerns** — Business logic, presentation, and data access in distinct areas _(see SoC above)_
-3. **Locality** — Related code lives close together (tests near implementation)
-4. **Flat until necessary** — Don't nest deeply until a directory has 5+ items
-5. **Mirror tests** — Test structure should mirror source structure
-6. **Limit `shared/` or `common/`** — These often become dumping grounds. Prefer feature-local code
+1. **Root is for metadata only** — README.md, LICENSE, CI config, dependency manifests, and tool configs
+2. **Unidirectional dependency flow** — `app/` (composition) → `features/*/api` (public contracts) → `shared/` (technical kernel); domain core never imports infrastructure
+3. **Boundary isolation over wildcard barrels** — expose explicit named contracts (`api/` or curated `public.ts`, Go `internal/`, Rust `pub(crate)`), never `export *` from internal directories
+4. **Slice colocation** — unit tests, schemas, errors, and slice state live with the slice; top-level `tests/` holds cross-slice integration/E2E tests (unless the repo or language mandates mirrored `tests/`)
+5. **Eliminate contention hotspots** — avoid central `routes.ts`, `types.ts`, `constants.ts`, and `utils/` dumping grounds; extract to `shared/` only at 3+ independent feature consumers
+6. **Semantic naming** — plural collection folders, singular context/layer folders, role-suffixed files (`<subject>.<role>.<ext>`); zero catch-all names (`helpers`, `common`, `manager`, `processor`)
 
 ---
 
@@ -79,20 +80,23 @@ project/
 
 **Typical structures:**
 
-_React (feature-first):_
+_React / TypeScript (Modular-Slice):_
 
 ```
 src/
+  ├── app/                          ← composition root, routing, providers
   ├── features/
-  │   ├── users/
-  │   │   ├── components/
-  │   │   ├── hooks/
-  │   │   ├── api/
-  │   │   └── index.ts
-  │   └── billing/
-  └── shared/
-      └── components/
-          └── Button.tsx
+  │   ├── billing/
+  │   │   ├── api/                  ← explicit public surface (or curated public.ts)
+  │   │   ├── domain/               ← pure rules (invoice.domain.ts, invoice.domain.test.ts)
+  │   │   ├── use-cases/            ← application orchestration (create-invoice.use-case.ts)
+  │   │   ├── infra/                ← external adapters (stripe.adapter.ts, invoice.repo.ts)
+  │   │   ├── components/           ← slice-local UI (InvoiceTable.tsx)
+  │   │   └── internal/             ← private helpers; forbidden to import across slices
+  │   └── users/
+  └── shared/                       ← strict technical kernel (3+ consumers, no business logic)
+      ├── ui/
+      └── http/
 ```
 
 _Next.js App Router:_
@@ -445,34 +449,35 @@ project/
 
 ## Common Structural Smells (All Languages)
 
-| Smell                     | What it looks like                                                           | Fix                                          |
-| ------------------------- | ---------------------------------------------------------------------------- | -------------------------------------------- |
-| **Big dumping ground**    | `utils/` or `helpers/` with 50+ unrelated files                              | Extract into domain-specific modules         |
-| **Shotgun surgery**       | Changing one feature requires editing 5+ different folders                   | Consolidate into feature folders             |
-| **Framework-itis**        | Everything sorted by tech role (`controllers/`, `models/`, `views/` at root) | Group by feature, use layers within features |
-| **Deep inheritance**      | 8+ levels of nesting                                                         | Flatten — merge related subdirectories       |
-| **Circular dependencies** | Module A imports Module B imports Module A                                   | Extract shared code into a separate module   |
-| **Config spill**          | Config files mixed with source code                                          | Move to `config/` directory                  |
-| **Orphan tests**          | Test folder doesn't mirror source structure                                  | Restructure tests to match source            |
+| Smell                        | What it looks like                                                                    | Fix                                                                        |
+| ---------------------------- | ------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
+| **Big dumping ground**       | `utils/`, `helpers/`, `common/`, or `shared/` with unrelated files                    | Keep feature-local; move to `shared/` only with 3+ feature consumers       |
+| **Cross-slice internal leak** | `features/orders` importing `features/billing/internal/*` or private repo files      | Route through `billing/api/` or curated `public.ts`; enforce with linter   |
+| **Wildcard barrel explosion** | `index.ts` files with `export * from './...'` slowing builds/tests and causing cycles | Replace with direct imports or curated named exports (`public.ts` / `api/`) |
+| **Contention hotspots**      | Central `routes.ts`, `types.ts`, `constants.ts` edited by every feature PR            | Decentralize schemas, errors, state, and route registration into slices    |
+| **Shotgun surgery**          | Changing one feature requires editing 5+ technical folders (`controllers/`, `models/`) | Consolidate into a Modular-Slice under `features/<domain>/`                |
+| **Catch-all naming**         | Files named `helpers.ts`, `manager.py`, `processor.go`, `types.ts`                    | Use `<subject>.<role>.<ext>` or specific capability names                  |
+| **Circular dependencies**    | Module A imports Module B imports Module A (directly or via barrels)                  | Enforce unidirectional `app → features/*/api → shared`, extract contract   |
+| **Config spill**             | App config mixed with source code                                                     | Move to `config/` directory (keep tool configs where tools expect them)    |
 
 ---
 
 ## Refactoring Decision Guide
 
-When recommending a restructure, use this decision tree:
+Use progressive **Modular-Slice** scaling instead of switching architectures abruptly:
 
 ```
-Is the project small (< 50 files)?
-├── Yes → Suggest technical layered (simple, conventional)
-└── No  → Is the project a monorepo or multi-module?
-         ├── Yes → Suggest feature-first with per-package organization
-         └── No  → Does the project have clear business domains?
-                   ├── Yes → Suggest feature-first or hybrid
-                   └── No  → Suggest hybrid (layered-by-feature)
+Is the project tiny (<30 files, single concern)?
+├── Yes → Stay flat inside src/ (no slice ceremony needed)
+└── No  → Are there framework-mandated roots (Next.js app/, Rails, Django)?
+         ├── Yes → Keep framework root; organize domains as Modular-Slices inside/alongside it
+         └── No  → Is the project >500 files / multi-team?
+                   ├── Yes → Deep Modular-Slices (api/, domain/, use-cases/, infra/, internal/) or monorepo packages + boundary linter
+                   └── No  → Lightweight Modular-Slices (features/<domain>/<subject>.<role>.<ext>) with explicit public/internal split
 ```
 
-For frameworks with strong conventions (Rails, Django, Laravel, Next.js):
+For existing legacy **Layered** codebases (`controllers/`, `services/`, `repositories/`):
 
-- Respect framework defaults for the top-level structure
-- Apply feature-first patterns WITHIN each app/module boundary
-- Don't fight the framework — work within its conventions
+- Do **not** auto-migrate untouched code — match existing placement or confirm migration via `ask_user`
+- Isolate new capabilities as Modular-Slices when the user approves incremental strangler migration
+- Enforce boundary linters (`dependency-cruiser`, `eslint-plugin-boundaries`, `import-linter`, `tach`, Go `internal/`, Rust crates) once a codebase exceeds ~200 files
