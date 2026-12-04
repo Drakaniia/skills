@@ -3,14 +3,6 @@ name: folder-architecture
 description: Define and enforce scalable Modular-Slice code organization, semantic folder/file naming conventions, module boundary isolation, and contention-free architecture before every file creation or modification to prevent bottlenecks as codebases grow large.
 license: MIT
 compatibility: OpenCode >= 1.0, Claude Code >= 2.0, Codex CLI, Cursor, Gemini CLI
-allowed-tools:
-  - read
-  - grep
-  - glob
-  - write
-  - edit
-  - bash
-  - ask_user
 metadata:
   language: language-agnostic
   version: "2.4.0"

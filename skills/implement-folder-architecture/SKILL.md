@@ -3,13 +3,6 @@ name: implement-folder-architecture
 description: Execute a large-scale folder architecture refactor based on an audit report or user-defined architecture. Moves files into correct locations, splits oversized folders, refactors imports, updates barrel files, and verifies builds after each phase. Use after audit-codebase has generated its structural report, or when a systematic folder reorganization is needed.
 license: MIT
 compatibility: OpenCode >= 1.0, Claude Code >= 2.0, Codex CLI, Cursor, Gemini CLI
-allowed-tools:
-  - read
-  - grep
-  - glob
-  - write
-  - edit
-  - bash
 metadata:
   language: language-agnostic
   version: "2.4.0"
